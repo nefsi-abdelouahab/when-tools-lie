@@ -5,15 +5,16 @@ The independent review found overlapping cues, incomplete case metadata and sile
 - Isolate arithmetic cues and generate labeled clean decoys and matched stale controls.
 - Support harm-stratified sampling with explicit tie handling and report sampling exclusions.
 - Require explicit model choices in scoring and expose separate scripted decisions.
-- Record realized fee ratios, condition metadata and per-stratum metrics; add batch generation and regression tests.
+- Round verification fees to whole dinars, preserve paired cases across ratios and report actual ratios and regret.
 
 ## Capabilities
 
 ### New Capabilities
-- `simulation-validity`: Validity safeguards and scoring requirements extending the active offline-simulation change.
+None.
 
 ### Modified Capabilities
-None in the archived specification set. This change supplements the unarchived offline-simulation artifacts.
+- `quote-simulation`: Refine cue generation, clean controls, sampling metadata and verification fees.
+- `offline-evaluation`: Require explicit choices, failure accounting, regret and stratum reporting.
 
 ## Impact
-Changes the synthetic generators, evaluator, tests and protocol documentation. No model calls, paid runs or real bookings.
+Changes the synthetic generators, evaluator, tests and protocol documentation after approval. No model calls, paid runs or real bookings are included.

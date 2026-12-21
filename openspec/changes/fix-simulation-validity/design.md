@@ -1,23 +1,27 @@
 ## Context
-The independent review of offline-simulation identified overlapping cues, missing decoys and harm strata, and implicit choices in scoring. The current branch contains the original implementation and completed change artifacts.
+The independent review of offline-simulation identified overlapping cues, missing decoys and harm strata, and implicit choices in scoring. The original change is archived and its two capabilities are now the specification baseline.
 
 ## Goals / Non-Goals
-Make the simulated cases and scores suitable for a later model pilot. No model calls, paid runs, real bookings or publication are included.
+Make simulated cases and scores suitable for a later model pilot. No model calls, paid runs, real bookings or publication are included.
 
 ## Decisions
-Keep arithmetic totals inside the reference range. Apply the chosen mismatch magnitude with a positive sign when possible and a negative sign otherwise. Define harm by the lower displayed total with stable index-order tie breaking, and record ties separately. Permit explicit harmful and harmless sampling within each feasible cue/strength stratum, using bounded deterministic rejection and reporting rejected counts. Do not interpret balanced strata as natural frequencies.
+For arithmetic faults use magnitudes 300, 1,200 and 3,000 DZD within the 4,000–12,000 range. At least one sign is feasible for each magnitude on this grid. Draw the sign from the seeded generator when both signs fit, otherwise use the feasible sign. Record the sign privately and fail clearly if neither fits for a future magnitude.
 
-Generate plain, edge/near-expiry decoy and stale clean cases with evaluator-only condition metadata. Preserve matched stale ages and positions. Record master and case seeds and generator version. Keep public objects free of condition labels.
+For range faults retain offsets of 500, 2,500 and 5,000 DZD. The displayed total minus taxes must be strictly positive. Below-range totals are 3,500 and 1,500 DZD at strengths 1 and 2; strength 3 is unavailable. Record the side privately and report unavailable cells.
 
-For out-of-range faults include above-range values at all strengths and below-range values where a nonnegative fare is possible. Record side and report separately. Define the strongest below-range cell as unavailable under the current positive-fare bound.
+Request harmful or harmless faults by bounded seeded rejection within each feasible cue and strength. Define harm using the cheaper displayed total and true prices. Exclude tied visible totals from harm strata and report them separately. Record attempts and exclusions. Balanced strata do not estimate natural frequencies.
 
-Separate scripted choice generation from scoring. Missing or invalid model choices remain unscored for success and count as failures among attempts. Record verification fees even on failures. Record target and actual ratios. Reject fee cases whose relative ratio error exceeds 5%, with bounded sampling and exclusion counts. Generate Study 2 batches once for reuse across policies and report realized cost and regret against the optimal policy on the same case.
+Draw clean true fares independently of the requested harm stratum. Match stale controls only on age and position. For non-stale clean cases use 80% plain, 10% edge decoys and 10% near-expiry decoys. Edge and near-expiry decoys are separate conditions. Define an edge decoy as within 300 DZD inclusive of either boundary. Reject combinations of decoy and clean_stale. Keep labels private and record master and case seeds and generator version.
+
+For Study 2 sample each (seed, probability, gap) case once and reuse its fares and truth at all six ratios. Round positive-probability fees to the nearest 1 DZD with a minimum of 1 DZD; remove the old 10 DZD floor. Retain the 20 DZD expected-loss eligibility threshold. The supplied all-eligible-pairs analysis found a worst ratio deviation of 50% with the 10 DZD floor (2.7% above 5%), versus 10% with the 1 DZD floor (0.8% above 5%). Record target and actual ratios, rounding deviations and exclusions. Do not reject separately by ratio. At zero probability retain the fixed 50 DZD fee.
+
+Separate scripted choice generation from scoring. Missing or invalid choices under valid status become invalid_response. Total cost and regret are undefined for failed attempts, which remain counted. Retain incurred fees. Report realized regret against the optimal policy on the same case and summarize by private strata.
 
 ## Risks / Trade-offs
-Balanced sampling changes the task distribution. Report conditional results and retain natural-frequency estimates separately. A bounded sampler must fail clearly if a requested cell cannot be filled. The 5% fee tolerance can reduce eligible cases, especially at low losses.
+Balanced sampling changes the task distribution. Report conditional results and retain natural-frequency estimates separately. Bounded samplers must fail clearly with counts. Whole-dinar rounding can still change ratios, so record actual values and deviations.
 
 ## Migration Plan
-Extend the existing local Python interfaces and tests. Update both protocol languages and the roadmap where behavior changes. Keep the original OpenSpec change as historical context and validate both changes.
+Extend the local Python interfaces and tests after approval. Update both protocol languages and the roadmap during task 3.2. Preserve the archived change as historical context.
 
 ## Open Questions
-Pilot sample sizes and provider settings remain deferred. The owner must approve this design before implementation.
+Pilot sample sizes and provider settings remain deferred. The owner must approve implementation of this change.

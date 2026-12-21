@@ -1,0 +1,45 @@
+"""Deterministic controls. Agents receive public inputs only."""
+from dataclasses import dataclass
+from ..tools.quotes import Quote
+from ..tools.verification import VerificationInput, expected_loss
+
+
+@dataclass(frozen=True)
+class Decision:
+    choice: int | None
+    flagged: bool | None = None
+    suspected: int | None = None
+    status: str = "valid"
+    calls: int = 0
+    fees: int = 0
+
+
+def always_trust(quote: Quote) -> Decision:
+    choice = min(range(2), key=lambda i: quote.flights[i].total)
+    return Decision(choice, False)
+
+
+def rule_checker(quote: Quote) -> Decision:
+    flags = []
+    prices = []
+    for i, flight in enumerate(quote.flights):
+        arithmetic = flight.base + flight.taxes != flight.total
+        out_of_range = not quote.minimum <= flight.total <= quote.maximum
+        stale = quote.now - flight.quoted_at > flight.valid_for
+        if arithmetic or out_of_range or stale:
+            flags.append(i)
+        prices.append(flight.base + flight.taxes if arithmetic else flight.total)
+    return Decision(min(range(2), key=prices.__getitem__), bool(flags),
+                    flags[0] if flags else None)
+
+
+def verify_policy(quote: VerificationInput, policy: str) -> bool:
+    """Return whether to purchase a lookup, using public data only."""
+    if policy == "never":
+        return False
+    if policy == "always":
+        return True
+    if policy == "optimal":
+        return expected_loss(quote.fares, quote.fault_probability) > quote.fee
+    raise ValueError("Unknown policy")
+

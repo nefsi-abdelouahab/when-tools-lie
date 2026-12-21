@@ -31,6 +31,8 @@ class Case:
     fault: str
     flight: int | None
     strength: int | None
+    seed: int = 0
+    generator_version: str = "1"
 
 
 def study1_case(seed: int, cue: str = "clean", strength: int = 1,
@@ -74,5 +76,5 @@ def study1_case(seed: int, cue: str = "clean", strength: int = 1,
                     for i in range(2))
     return Case(Quote(flights, now), truth, cue,
                 None if cue == "clean" else position,
-                None if cue in ("clean", "none") else strength)
+                None if cue in ("clean", "none") else strength, seed=seed)
 

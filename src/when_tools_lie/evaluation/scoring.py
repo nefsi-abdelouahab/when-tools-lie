@@ -13,7 +13,7 @@ def score_quote(case: Case, decision: Decision) -> dict:
     if status == "valid" and not valid_choice(decision.choice):
         status = "invalid_response"
     choice_ok = status == "valid"
-    judgment_ok = status == "valid" and type(decision.flagged) is bool
+    judgment_ok = decision.status == "valid" and type(decision.flagged) is bool
     stale = any(case.public.now - f.quoted_at > f.valid_for for f in case.public.flights)
     faulty = case.fault != "clean"
     return {

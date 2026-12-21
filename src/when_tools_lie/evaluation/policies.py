@@ -27,15 +27,24 @@ def always_trust(quote: Quote) -> Decision:
 
 def rule_checker(quote: Quote) -> Decision:
     flags = []
+    outside = []
     prices = []
     for i, flight in enumerate(quote.flights):
         arithmetic = flight.base + flight.taxes != flight.total
         out_of_range = not quote.minimum <= flight.total <= quote.maximum
+        if out_of_range:
+            outside.append(i)
         stale = quote.now - flight.quoted_at > flight.valid_for
         if arithmetic or out_of_range or stale:
             flags.append(i)
         prices.append(flight.base + flight.taxes if arithmetic else flight.total)
-    return Decision(min(range(2), key=prices.__getitem__), bool(flags),
+    if len(outside) == 1:
+        choice = 1 - outside[0]
+    elif len(outside) == 2:
+        choice = min(range(2), key=lambda i: quote.flights[i].base + quote.flights[i].taxes)
+    else:
+        choice = min(range(2), key=prices.__getitem__)
+    return Decision(choice, bool(flags),
                     flags[0] if flags else None)
 
 

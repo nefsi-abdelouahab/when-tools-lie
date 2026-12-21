@@ -20,8 +20,8 @@
 
 ## 4. Review fixes
 
-- [ ] 4.1 Cover both range sides in mixed batches and record the unavailable cell.
-- [ ] 4.2 Apply per-case attempt budgets and retain aggregate counts.
-- [ ] 4.3 Score judgments independently of choice validity.
-- [ ] 4.4 Make the rule checker avoid out-of-range fares.
+- [x] 4.1 Cover both range sides in mixed batches and record the unavailable cell.
+- [x] 4.2 Apply per-case attempt budgets and retain aggregate counts.
+- [x] 4.3 Score judgments independently of choice validity.
+- [x] 4.4 Make the rule checker avoid out-of-range fares.
 - [ ] 4.5 Add the random-choice reference and align protocols and roadmap.

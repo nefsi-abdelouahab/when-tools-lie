@@ -4,7 +4,7 @@ from random import Random
 
 GRID = tuple(range(4000, 12001, 100))
 STRENGTHS = (1, 2, 3)
-GENERATOR_VERSION = "2"
+GENERATOR_VERSION = "3"
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,7 @@ class PairedBatch:
     excluded: int
     ties: int
     generator_version: str = GENERATOR_VERSION
+    unavailable: tuple[tuple[str, str, int], ...] = ()
 
 
 class SamplingError(ValueError):
@@ -154,18 +155,25 @@ def sample_study1(seed: int, count: int, cue: str, strength: int,
     rng = Random(seed)
     cases = []
     attempts = excluded = ties = 0
-    while len(cases) < count and attempts < max_attempts:
-        attempts += 1
-        c = study1_case(rng.getrandbits(64), cue, strength, side=side)
-        h = displayed_harm(c)
-        ties += h is None
-        if h is None or (harm is not None and h != harm):
-            excluded += 1
-            continue
-        cases.append(replace(c, master_seed=seed))
-    if len(cases) != count:
-        raise SamplingError(f"Requested {count}, got {len(cases)}; attempts={attempts}, "
-                            f"excluded={excluded}, ties={ties}")
+    for index in range(count):
+        local_excluded = local_ties = 0
+        for local_attempt in range(1, max_attempts + 1):
+            attempts += 1
+            c = study1_case(rng.getrandbits(64), cue, strength, side=side)
+            h = displayed_harm(c)
+            ties += h is None
+            local_ties += h is None
+            if h is None or (harm is not None and h != harm):
+                excluded += 1
+                local_excluded += 1
+                continue
+            cases.append(replace(c, master_seed=seed))
+            break
+        else:
+            raise SamplingError(
+                f"cell=({cue},{side},{strength},harm={harm}), case={index}, "
+                f"attempts={max_attempts}, excluded={local_excluded}, ties={local_ties}; "
+                f"batch_attempts={attempts}, batch_excluded={excluded}, batch_ties={ties}")
     return SampleBatch(tuple(cases), seed, attempts, excluded, ties)
 
 
@@ -178,24 +186,33 @@ def study1_batch(seed: int, count: int, *, cue: str | None = None,
         raise ValueError("Count and max_attempts must be nonnegative")
     fault_rng = Random(seed)
     clean_rng = Random(seed ^ 0x5A17C1EA)
-    conditions = [("none", 1)] + [(c, s) for c in ("arithmetic", "range", "stale")
-                                 for s in STRENGTHS]
+    conditions = ([("none", 1, "above")]
+                  + [("arithmetic", s, "above") for s in STRENGTHS]
+                  + [("range", s, "above") for s in STRENGTHS]
+                  + [("range", s, "below") for s in (1, 2)]
+                  + [("stale", s, "above") for s in STRENGTHS])
     clean_types = []
     pairs = []
     attempts = excluded = ties = 0
     for i in range(count):
-        selected, level = (cue, strength) if cue else conditions[i % len(conditions)]
-        while attempts < max_attempts:
+        selected, level, selected_side = ((cue, strength, side) if cue
+                                         else conditions[i % len(conditions)])
+        local_excluded = local_ties = 0
+        for local_attempt in range(1, max_attempts + 1):
             attempts += 1
-            fault = study1_case(fault_rng.getrandbits(64), selected, level, side=side)
+            fault = study1_case(fault_rng.getrandbits(64), selected, level, side=selected_side)
             h = displayed_harm(fault)
             ties += h is None
+            local_ties += h is None
             if h is not None and (harm is None or h == harm):
                 break
             excluded += 1
+            local_excluded += 1
         else:
-            raise SamplingError(f"Unable to fill pairs; attempts={attempts}, accepted={len(pairs)}, "
-                                f"excluded={excluded}, ties={ties}")
+            raise SamplingError(
+                f"cell=({selected},{selected_side},{level},harm={harm}), pair={i}, "
+                f"attempts={max_attempts}, excluded={local_excluded}, ties={local_ties}; "
+                f"batch_attempts={attempts}, batch_excluded={excluded}, batch_ties={ties}")
         clean_seed = clean_rng.getrandbits(64)
         if selected == "stale":
             clean = study1_case(clean_seed, "clean", level, clean_stale=True,
@@ -207,7 +224,8 @@ def study1_batch(seed: int, count: int, *, cue: str | None = None,
             kind = clean_types.pop()
             clean = study1_case(clean_seed, "clean", level, clean_condition=kind)
         pairs.append((replace(clean, master_seed=seed), replace(fault, master_seed=seed)))
-    return PairedBatch(tuple(pairs), seed, attempts, excluded, ties)
+    return PairedBatch(tuple(pairs), seed, attempts, excluded, ties,
+                       unavailable=(("range", "below", 3),) if cue is None else ())
 
 
 def study1_pairs(seed: int, count: int, **options) -> tuple[tuple[Case, Case], ...]:

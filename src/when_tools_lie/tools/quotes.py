@@ -78,3 +78,25 @@ def study1_case(seed: int, cue: str = "clean", strength: int = 1,
                 None if cue == "clean" else position,
                 None if cue in ("clean", "none") else strength, seed=seed)
 
+
+
+def study1_pairs(seed: int, count: int) -> tuple[tuple[Case, Case], ...]:
+    """Build matched clean/fault pairs, cycling through cues and strengths.
+
+    Each pair shares its seed and underlying fares. The clean member of
+    a stale pair has the same age as the faulty member.
+    """
+    if count < 0:
+        raise ValueError("Count must be nonnegative")
+    rng = Random(seed)
+    conditions = [("none", 1)] + [(cue, strength)
+                  for cue in ("arithmetic", "range", "stale")
+                  for strength in STRENGTHS]
+    pairs = []
+    for index in range(count):
+        cue, strength = conditions[index % len(conditions)]
+        case_seed = rng.getrandbits(64)
+        clean = study1_case(case_seed, "clean", strength,
+                            clean_stale=cue == "stale")
+        pairs.append((clean, study1_case(case_seed, cue, strength)))
+    return tuple(pairs)

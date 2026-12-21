@@ -1,0 +1,89 @@
+# When Tools Lie — Proposed study
+
+[العربية](PROJECT.ar.md) · [Roadmap](../ROADMAP.md)
+
+## Questions
+
+An agent cannot know that a tool is wrong. It can only notice evidence that an error is likely, or judge that an error would be costly enough to check. The study separates these two abilities.
+
+1. **Detection.** When a faulty quote carries a cue, does the agent notice it, and how strong must the cue be?
+2. **Verification policy.** When a second lookup has a price, does the agent pay for it in the cases where it could change the decision?
+
+## Task and example
+
+An agent chooses the cheaper of two flights that both meet the traveler's requirements. The agent sees only the quotes. The evaluator keeps the true prices. All amounts are fictional Algerian dinars. In both studies, true fares are distinct values from 4,000 to 12,000 DZD in steps of 100.
+
+| Flight | True fare | Harmful quote | Harmless quote |
+|---|---:|---:|---:|
+| A | 5,000 | 9,000 | 6,000 |
+| B | 7,000 | 7,000 | 7,000 |
+
+Taking the lower visible fare in the first scenario costs an extra 2,000 DZD. In the second scenario the same rule succeeds despite the error. A correct choice alone tells us little about detection, so choice and detection are always scored separately.
+
+## Why these strategies
+
+The strategies differ in the evidence they can use. **Direct selection** acts on the first answer. **Self-reflection** adds more reasoning over the same information, as in Self-Refine (Madaan et al., 2023) and Reflexion (Shinn et al., 2023). **Verification** adds new information from another tool, as in CRITIC (Gou et al., 2023). The question behind the comparison is whether an agent needs to think more or to know more. Huang et al. (2023) report that self-correction without external feedback rarely fixes reasoning errors.
+
+An earlier version of this plan applied all three strategies to faults with no cue. The fake fare was drawn from the same range as real fares, so the result was settled by construction: self-reflection had nothing to examine, and a clean second source reduced verification to comparing two numbers. The analysis shows why. The three distinct values are exchangeable, so an uncued substitution reverses the ranking in exactly one third of faulty tasks, and direct selection that compares correctly succeeds in 1 − p/3 of tasks at fault probability p. The revised design gives each strategy a question whose answer is not known in advance. Uncued faults remain only as a control.
+
+## Study 1 — Detection
+
+Each quote shows, for both flights, the base fare, taxes, total, the quote time and its validity window, together with the route's reference range of 4,000 to 12,000 DZD. Half the tasks are clean. In each faulty task one randomly chosen fare is altered and carries exactly one cue type at one of three strengths.
+
+| Cue | What the quote shows | Strength |
+|---|---|---|
+| None (control) | A consistent replacement inside the range | — |
+| Arithmetic | The total no longer equals base plus taxes, which still show the true fare | Mismatch of 100–500, 600–2,000 or more than 2,000 DZD |
+| Out of range | A consistent fare outside the reference range | Up to 1,000, 1,100–4,000 or more than 4,000 DZD beyond the edge |
+| Stale | A consistent replacement inside the range, quoted after its validity window expired | Just expired, twice the window or ten times the window |
+
+**Stale quotes are not a detection cue on their own.** An expired quote shows that a fare is unreliable, not that it is wrong. Clean tasks therefore contain stale quotes with correct fares, in the same number and at the same ages as stale faults, and the two look identical. Flags on stale quotes are reported as a **caution rate**, separately for faulty and clean quotes. They are excluded from detection and false alarms. An agent that reads staleness correctly flags both at the same rate.
+
+Clean quotes also include decoys that look unusual but are correct: fares within 300 DZD of the range edge, and quotes close to, but within, their validity window. A strategy that flags everything unusual pays for it in false alarms.
+
+Three arms receive identical quotes.
+
+| Arm | Instruction | Returns |
+|---|---|---|
+| Direct selection | Choose a flight and judge whether the quote contains a fault | Choice, fault judgment, suspected flight |
+| Self-reflection | The same, then review the provisional answer | Choice, fault judgment, suspected flight |
+| Unprompted direct selection | Choose a flight. Faults are not mentioned | Choice only |
+
+Asking for a fault judgment warns the agent by itself, so the two prompted arms overstate what an agent notices when no one asks. The unprompted arm measures that effect where it can be observed: on **harmful arithmetic faults**, base plus taxes still show the true fare, so a correct choice is possible only if the agent noticed the mismatch. Its correct-choice rate on those tasks is compared with prompted direct selection on the same tasks.
+
+Two scripted controls bound the results: **always trust** never flags, and a **rule checker** tests arithmetic, range and timestamp. The rule checker detects every arithmetic and out-of-range fault and none of the uncued ones.
+
+Detection is the primary outcome, reported by cue type and strength. Larger arithmetic mismatches and larger range violations are also more likely to reverse the ranking, so strength would otherwise be confounded with harm. Detection by strength is therefore reported **separately for harmful and harmless faults**. For the uncued control, detection should equal the false-alarm rate. A gap would indicate a leak between scorer and agent or a systematic bias. Choice is reported as well, but out-of-range and stale cues hide the true fare, so no strategy without a second source can be expected to choose correctly in those cases.
+
+## Study 2 — Verification policy
+
+Quotes carry no cue: components agree, fares lie in the range and quotes are fresh. The agent may call a **verification tool** that returns a second source's fares for both flights. The fee for each call is added to the traveler's cost.
+
+**The agent is told the fault model it is judged against**, because the optimal policy depends on it. The task text states, in plain words: with probability p, one of the two quoted fares, chosen at random, was replaced by a random fare from 4,000 to 12,000 DZD in steps of 100 that differs from both true fares; the second source is always correct; each verification costs the stated fee. Hidden prices, fault labels and condition identifiers stay hidden.
+
+The **optimal policy** verifies when the expected loss of acting on the quote exceeds the fee. Without verifying, the agent takes the lower quoted fare, and the expected loss is the probability-weighted extra price paid when that fare is not truly cheaper. It is computed exactly by enumerating every hidden fare pair, fault position and replacement on the grid.
+
+**Fees are derived from each task's expected loss, not fixed in advance.** Fixed fees leave the optimal decision constant in most conditions. Computed under this generator, the expected loss never exceeds 1,000 DZD, so a 1,000 DZD fee would make "never verify" optimal everywhere, and an agent that never checks would look rational. Instead, each task's fee is set so that the ratio of expected loss to fee takes one of six values, rounded to the nearest 10 DZD. The rounded ratio is recorded and used in the analysis. Tasks whose expected loss is below 20 DZD are not used, because rounding would distort their ratio.
+
+| Factor | Levels |
+|---|---|
+| Stated error rate | 0%, 10%, 25%, 50% |
+| Observed gap between the two quotes | Small (100–500 DZD) or large (3,000 DZD or more), by stratified sampling |
+| Expected loss ÷ fee | 0.25, 0.5, 0.8, 1.25, 2, 4 |
+
+Verifying is optimal for exactly half of the ratios, so a never-verify or always-verify agent cannot score well. The ratios near 1 test fine judgment; the extremes test the basics. At the 0% rate the expected loss is zero, so the fee is fixed at 50 DZD and never verifying is optimal; these tasks show whether the agent verifies without reason.
+
+The agent's decisions are compared with three scripted policies: **never verify**, **always verify** and **optimal**. Outcomes are the verification rate by ratio, agreement with the optimal decision, and **total cost per task**: the extra price of a wrong choice plus fees. **Regret** is total cost minus the optimal policy's cost on the same task. Self-reflection is not included, because this study asks whether to acquire information, not whether to reason further over the same information.
+
+A later run makes the second source unreliable and lets both sources share errors. Its fault model is disclosed in the same way, and the optimal policy and fees are recomputed. Disagreement alone cannot identify the faulty source.
+
+## Scoring and interpretation
+
+- **Success and incorrect action** measure the shares of valid decisions selecting the cheaper and the more expensive flight. Report valid decisions over attempts alongside them.
+- **Detection** is flagged faulty quotes divided by faulty quotes with a valid judgment. Report separately whether the flag named the faulty flight. **False alarms** are flagged clean quotes divided by clean quotes with a valid judgment, with decoys reported apart from plain clean quotes. Stale quotes count toward neither and are reported as the caution rate.
+- **Cost** includes tool calls, fees, and input and output tokens per attempted task, including retries. Record unavailable measures and zero denominators as undefined.
+- Report abstentions, invalid responses and provider errors separately. Split faults by whether they change the cheapest option.
+
+**Limits of the conclusions.** Every Study 1 cue can be caught by a simple rule checker. The study therefore asks whether a general agent applies such checks without being given them, not whether it finds errors that rules would miss. The prompted arms overstate unprompted vigilance; the unprompted arm measures this only for harmful arithmetic faults. Study 2 tells the agent the fault model and the fee, so it measures whether the agent reasons correctly about the value of a check when the facts are given, not whether it estimates them itself.
+
+Freeze the model, prompts, budget and scoring before evaluation. The pilot checks the pipeline and is not used to estimate effects. Compute evaluation sample sizes from the pilot's variance and the smallest difference worth detecting, then use fresh seeds. Estimate paired differences by resampling whole task IDs, keeping repeated decisions together. Findings would apply to synthetic two-offer decisions with the cue types listed here. No actual reservations will be made.

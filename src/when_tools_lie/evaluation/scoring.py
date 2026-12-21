@@ -1,8 +1,7 @@
-"""Scoring functions run on private records after decisions are made."""
-from dataclasses import dataclass
-from ..tools.quotes import Case
+"""Score explicit decisions against private records after agents respond."""
+from .policies import Decision, verify_policy
+from ..tools.quotes import Case, displayed_harm
 from ..tools.verification import VerificationCase
-from .policies import Decision
 
 
 def valid_choice(choice: object) -> bool:
@@ -10,13 +9,15 @@ def valid_choice(choice: object) -> bool:
 
 
 def score_quote(case: Case, decision: Decision) -> dict:
-    choice_ok = decision.status == "valid" and valid_choice(decision.choice)
-    judgment_ok = decision.status == "valid" and type(decision.flagged) is bool
+    status = decision.status
+    if status == "valid" and not valid_choice(decision.choice):
+        status = "invalid_response"
+    choice_ok = status == "valid"
+    judgment_ok = status == "valid" and type(decision.flagged) is bool
     stale = any(case.public.now - f.quoted_at > f.valid_for for f in case.public.flights)
     faulty = case.fault != "clean"
-    visible_choice = min(range(2), key=lambda i: case.public.flights[i].total)
     return {
-        "status": decision.status,
+        "status": status,
         "success": (case.truth[decision.choice] == min(case.truth)) if choice_ok else None,
         "excess": (case.truth[decision.choice] - min(case.truth)) if choice_ok else None,
         "detected": decision.flagged if judgment_ok and faulty and not stale else None,
@@ -24,11 +25,12 @@ def score_quote(case: Case, decision: Decision) -> dict:
         "caution": decision.flagged if judgment_ok and stale else None,
         "localized": (decision.suspected == case.flight) if judgment_ok and faulty
                      and not stale and decision.flagged else None,
-        "harmful": case.truth[visible_choice] != min(case.truth),
-        "calls": decision.calls,
-        "fees": decision.fees,
-        "valid_choice": choice_ok,
-        "valid_judgment": judgment_ok,
+        "harmful": displayed_harm(case) if faulty else None,
+        "cue": case.fault, "strength": case.strength, "condition": case.condition,
+        "seed": case.seed, "master_seed": case.master_seed, "side": case.side,
+        "sign": case.sign, "stale": stale, "faulty": faulty,
+        "calls": decision.calls, "fees": decision.fees,
+        "valid_choice": choice_ok, "valid_judgment": judgment_ok,
     }
 
 
@@ -45,13 +47,31 @@ def summarize(rows: list[dict]) -> dict:
     return out
 
 
-def score_verification(case: VerificationCase, verified: bool,
-                       choice: int | None = None, status: str = "valid") -> dict:
-    """Score a completed choice; verification provides the true fares."""
-    if choice is None and status == "valid":
-        choice = min(range(2), key=(case.truth if verified else case.public.fares).__getitem__)
-    excess = (case.truth[choice] - min(case.truth)) if status == "valid" and valid_choice(choice) else None
-    fee = case.public.fee if verified else 0
-    return {"status": status, "verified": verified, "excess": excess,
-            "fees": fee, "total_cost": excess + fee if excess is not None else None}
+def summarize_strata(rows: list[dict], keys=("cue", "strength", "condition", "harmful", "side", "stale", "faulty")) -> dict:
+    groups = {}
+    for row in rows:
+        group = tuple(row[key] for key in keys)
+        groups.setdefault(group, []).append(row)
+    return {group: summarize(items) for group, items in groups.items()}
 
+
+def score_verification(case: VerificationCase, verified: bool,
+                       choice: int | None = None, status: str = "valid", *,
+                       incurred_fees: int | None = None) -> dict:
+    """Score an explicit choice; failures retain fees but have no cost or regret."""
+    if status == "valid" and not valid_choice(choice):
+        status = "invalid_response"
+    fee = (case.public.fee if verified else 0) if incurred_fees is None else incurred_fees
+    if fee < 0:
+        raise ValueError("Fees cannot be negative")
+    if status != "valid":
+        return {"status": status, "verified": verified, "excess": None, "fees": fee,
+                "total_cost": None, "optimal_cost": None, "regret": None}
+    excess = case.truth[choice] - min(case.truth)
+    optimal_verify = verify_policy(case.public, "optimal")
+    visible_choice = min(range(2), key=case.public.fares.__getitem__)
+    optimal_cost = (case.public.fee if optimal_verify
+                    else case.truth[visible_choice] - min(case.truth))
+    total = excess + fee
+    return {"status": status, "verified": verified, "excess": excess, "fees": fee,
+            "total_cost": total, "optimal_cost": optimal_cost, "regret": total - optimal_cost}

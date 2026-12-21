@@ -122,11 +122,11 @@ class VerificationTests(unittest.TestCase):
             for ratio in (.25, .5, .8, 1.25, 2, 4):
                 c = study2_case(18, .5, gap, ratio)
                 self.assertEqual(c, study2_case(18, .5, gap, ratio))
-                self.assertEqual(c.public.fee % 10, 0)
+                self.assertGreaterEqual(c.public.fee, 1)
                 self.assertEqual(verify_policy(c.public, "optimal"), c.expected_loss > c.public.fee)
                 self.assertEqual(verify_policy(c.public, "always"), True)
                 self.assertEqual(verify_policy(c.public, "never"), False)
-                checked = score_verification(c, True)
+                checked = score_verification(c, True, min(range(2), key=c.truth.__getitem__))
                 self.assertEqual(checked["total_cost"], c.public.fee)
 
     def test_half_ratios_favor_verification(self):
@@ -151,7 +151,7 @@ class VerificationTests(unittest.TestCase):
 
     def test_realized_cost(self):
         c = study2_case(12, .5, "large", .5)
-        row = score_verification(c, False)
+        row = score_verification(c, False, min(range(2), key=c.public.fares.__getitem__))
         i = min(range(2), key=c.public.fares.__getitem__)
         self.assertEqual(row["total_cost"], c.truth[i] - min(c.truth))
         self.assertIsNone(score_verification(c, True, status="provider_error")["total_cost"])

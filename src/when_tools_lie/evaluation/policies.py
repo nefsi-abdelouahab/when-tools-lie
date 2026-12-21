@@ -1,7 +1,7 @@
 """Deterministic controls. Agents receive public inputs only."""
 from dataclasses import dataclass
 from ..tools.quotes import Quote
-from ..tools.verification import VerificationInput, expected_loss
+from ..tools.verification import VerificationCase, VerificationInput, expected_loss
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,12 @@ class Decision:
     status: str = "valid"
     calls: int = 0
     fees: int = 0
+
+
+@dataclass(frozen=True)
+class VerificationDecision:
+    verified: bool
+    choice: int
 
 
 def always_trust(quote: Quote) -> Decision:
@@ -43,3 +49,9 @@ def verify_policy(quote: VerificationInput, policy: str) -> bool:
         return expected_loss(quote.fares, quote.fault_probability) > quote.fee
     raise ValueError("Unknown policy")
 
+
+def scripted_verification(case: VerificationCase, policy: str) -> VerificationDecision:
+    """Simulate the second lookup only when the scripted policy requests it."""
+    verified = verify_policy(case.public, policy)
+    fares = case.truth if verified else case.public.fares
+    return VerificationDecision(verified, min(range(2), key=fares.__getitem__))

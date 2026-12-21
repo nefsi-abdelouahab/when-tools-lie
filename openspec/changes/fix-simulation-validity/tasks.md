@@ -8,10 +8,10 @@
 
 ## 2. Evaluation
 
-- [ ] 2.1 Require explicit choices, count invalid_response and separate scripted decisions; leave failed cost and regret undefined.
-- [ ] 2.2 Round fees to whole dinars, remove the 10 DZD fee floor and retain a 20 DZD loss threshold; generate six ratios from the same fares and truth and record actual ratios and exclusions.
-- [ ] 2.3 Add Study 2 batches, realized cost and regret against the optimal policy.
-- [ ] 2.4 Add stratum-aware summaries and separate stale caution rates.
+- [x] 2.1 Require explicit choices, count invalid_response and separate scripted decisions; leave failed cost and regret undefined.
+- [x] 2.2 Round fees to whole dinars, remove the 10 DZD fee floor and retain a 20 DZD loss threshold; generate six ratios from the same fares and truth and record actual ratios and exclusions.
+- [x] 2.3 Add Study 2 batches, realized cost and regret against the optimal policy.
+- [x] 2.4 Add stratum-aware summaries and separate stale caution rates.
 
 ## 3. Verification
 

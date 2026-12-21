@@ -10,7 +10,8 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the full test suite and update project documentation and roadmap.
+- [x] 3.1 Run the full test suite and update project documentation and roadmap.
+
 
 
 

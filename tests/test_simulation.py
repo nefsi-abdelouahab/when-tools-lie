@@ -129,6 +129,16 @@ class VerificationTests(unittest.TestCase):
                 checked = score_verification(c, True)
                 self.assertEqual(checked["total_cost"], c.public.fee)
 
+    def test_half_ratios_favor_verification(self):
+        for p in (.1, .25, .5):
+            for gap in ("small", "large"):
+                decisions = []
+                for ratio in (.25, .5, .8, 1.25, 2, 4):
+                    c = study2_case(18, p, gap, ratio)
+                    self.assertAlmostEqual(c.actual_ratio, c.expected_loss / c.public.fee)
+                    decisions.append(verify_policy(c.public, "optimal"))
+                self.assertEqual(sum(decisions), 3)
+
     def test_public_input_and_invalid_arguments(self):
         c = study2_case(7, .1, "large", 2)
         self.assertEqual(set(asdict(c.public)), {"fares", "fault_probability", "fee"})

@@ -17,6 +17,7 @@ class VerificationCase:
     truth: tuple[int, int]
     expected_loss: float
     target_ratio: float | None
+    actual_ratio: float | None = None
     seed: int = 0
     generator_version: str = "1"
 
@@ -67,5 +68,6 @@ def study2_case(seed: int, probability: float, gap: str,
         truth[position] = rng.choice([v for v in GRID if v not in fares])
     fee = max(10, int(round(loss / ratio / 10)) * 10) if probability else 50
     return VerificationCase(VerificationInput(fares, probability, fee),
-                            tuple(truth), loss, ratio if probability else None, seed=seed)
+                            tuple(truth), loss, ratio if probability else None,
+                            actual_ratio=loss / fee if probability else None, seed=seed)
 

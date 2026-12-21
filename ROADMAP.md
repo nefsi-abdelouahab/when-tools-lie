@@ -7,14 +7,14 @@
 - [x] Add the README, license and instructions for contributors.
 - [x] Revise the design into two studies, detection and verification policy, because uncued faults made the original comparison determined in advance.
 
-**Current stopping point.** Implementation starts only on request.
+**Current stopping point.** Offline simulation is implemented; model pilot remains pending owner approval.
 
 ## 1 — Offline simulation
 
-- [ ] Generate Study 1 quotes with base fare, taxes, total, quote time, validity window and the route's reference range. Add uncued, arithmetic, out-of-range and stale faults at three strengths, plus clean decoys and clean stale quotes matched to the stale faults.
-- [ ] Generate Study 2 cases stratified by observed gap. Compute each task's expected loss by enumerating the fare grid, derive its fee from the target ratio, and check that verifying is optimal for exactly half the ratios.
-- [ ] Build the scripted controls (always trust, rule checker, never verify, always verify, optimal policy) and a scorer isolated from agent inputs.
-- [ ] Test reproducibility, the one-third reversal rate for uncued faults and hand-scored examples.
+- [x] Generate Study 1 quotes with base fare, taxes, total, quote time, validity window and the route's reference range. Add uncued, arithmetic, out-of-range and stale faults at three strengths, plus clean decoys and clean stale quotes matched to the stale faults.
+- [x] Generate Study 2 cases stratified by observed gap. Compute each task's expected loss by enumerating the fare grid, derive its fee from the target ratio, and check that verifying is optimal for exactly half the ratios.
+- [x] Build the scripted controls (always trust, rule checker, never verify, always verify, optimal policy) and a scorer isolated from agent inputs.
+- [x] Test reproducibility, the one-third reversal rate for uncued faults and hand-scored examples.
 
 Exit when identical seeds reproduce the same cases, scripted controls reach their expected scores and hand-scored examples match the scorer.
 

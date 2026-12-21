@@ -7,7 +7,7 @@
 - [x] Add the README, license and instructions for contributors.
 - [x] Revise the design into two studies, detection and verification policy, because uncued faults made the original comparison determined in advance.
 
-**Current stopping point.** Offline simulation is implemented; model pilot remains pending owner approval.
+**Current stopping point.** Offline simulation and validity fixes are implemented. The model pilot remains pending owner approval.
 
 ## 1 — Offline simulation
 
@@ -17,6 +17,12 @@
 - [x] Test reproducibility, the one-third reversal rate for uncued faults and hand-scored examples.
 
 Exit when identical seeds reproduce the same cases, scripted controls reach their expected scores and hand-scored examples match the scorer.
+
+## 1.1 — Simulation validity fixes
+
+- [x] Isolate cues and add independent clean controls and harm strata.
+- [x] Require explicit choices and pair verification cases across fee ratios.
+- [x] Test the fixes and align the research protocols.
 
 ## 2 — Model pilot
 

@@ -15,5 +15,5 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Add multi-seed regression tests for in-range arithmetic, shared six-ratio cases, clean independence from harm requests and invalid_response.
-- [ ] 3.2 Test ties, infeasible cells, fee rounding and scripted controls; run the suite and OpenSpec validation, then align English and Arabic protocols and roadmap. Change «أقل من 300 دج» in docs/PROJECT.ar.md to «300 دج أو أقل» and keep the English “within 300 DZD” inclusive.
+- [x] 3.1 Add multi-seed regression tests for in-range arithmetic, shared six-ratio cases, clean independence from harm requests and invalid_response.
+- [x] 3.2 Test ties, infeasible cells, fee rounding and scripted controls; run the suite and OpenSpec validation, then align English and Arabic protocols and roadmap. Change «أقل من 300 دج» in docs/PROJECT.ar.md to «300 دج أو أقل» and keep the English “within 300 DZD” inclusive.

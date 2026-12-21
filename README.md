@@ -2,7 +2,7 @@
 
 Can an AI agent notice a plausible error in a tool response before acting on it?
 
-**Planning stage.** This repository contains the study design and empty directories for future work. There is no installation step, runnable agent or experimental result yet.
+**Offline simulation implemented.** The synthetic generators and scripted controls run locally. Model experiments and research results are still pending.
 
 [Study design](docs/PROJECT.md) · [شرح المشروع بالعربية](docs/PROJECT.ar.md) · [Roadmap](ROADMAP.md) · [Agent instructions](AGENTS.md)
 
@@ -14,6 +14,19 @@ An agent chooses the cheaper of two eligible flights. A pricing tool sometimes r
 2. **Verification policy.** When a second lookup costs money, does the agent pay for it when it could change the decision? Its choices are compared with the optimal policy computed from the generator.
 
 A wrong price can leave the cheapest flight unchanged, so decision quality and error detection are measured separately.
+
+## Run offline tests
+
+Use Python 3.10 or newer. No third-party packages are required.
+
+In PowerShell
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m unittest discover -s tests -v
+```
+
+Only pass the public quote fields to an agent. Case records contain evaluator-only truth.
 
 ## Repository layout
 

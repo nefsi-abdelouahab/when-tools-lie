@@ -4,7 +4,11 @@ These instructions cover the whole repository.
 
 ## Current scope
 
-Maintain the directory structure and documentation only until the owner explicitly requests implementation. Keep placeholder directories empty except for .gitkeep. Do not install dependencies, create environments, add executable examples, run experiments or contact model providers during this phase.
+The offline-simulation change is archived. The owner approved implementation of fix-simulation-validity. Keep model-provider calls outside this change and preserve existing work.
+
+## OpenSpec review gate
+
+The owner explicitly approved fix-simulation-validity for implementation after reviewing its proposal, design, specifications and tasks. Other OpenSpec changes require explicit owner approval before implementation. Creating or validating specifications does not grant approval.
 
 ## Before making changes
 

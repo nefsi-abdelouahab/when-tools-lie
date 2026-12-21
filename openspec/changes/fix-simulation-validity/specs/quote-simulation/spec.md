@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Seeded Study 1 cases
-The generator SHALL produce paired public quotes and private truth using explicit seeds, with clean, uncued, arithmetic, out-of-range and stale cases. Cued faults SHALL support three strengths. Arithmetic totals SHALL stay inside the reference range while preserving mismatch magnitude. When both signs are feasible the seeded generator SHALL choose the sign and record it privately; when neither is feasible it SHALL fail clearly. Range faults SHALL cover feasible sides and require displayed total minus taxes to be strictly positive. Clean stale quotes SHALL match stale fault ages and positions, with clean fares drawn independently of the harm request. The generator SHALL support bounded harm-stratified sampling, exclude visible ties from harm strata and report ties and exclusions separately. Clean plain, edge and near-expiry conditions SHALL be labeled privately, with 80%, 10% and 10% shares among non-stale clean cases. Edge means within 300 DZD inclusive. Combining decoy and clean_stale SHALL be rejected.
+The generator SHALL produce paired public quotes and private truth using explicit seeds, with clean, uncued, arithmetic, out-of-range and stale cases. Cued faults SHALL support three strengths. Arithmetic totals SHALL stay inside the reference range while preserving mismatch magnitude. When both signs are feasible the seeded generator SHALL choose the sign and record it privately; when neither is feasible it SHALL fail clearly. Range faults SHALL cover feasible sides and require displayed total minus taxes to be strictly positive. Clean stale quotes SHALL match stale fault ages and positions, with clean fares drawn independently of the harm request. The generator SHALL use a per-case attempt budget, report aggregate counts and identify the cell on failure. Mixed batches SHALL cover 12 cells including both feasible range sides and report the unavailable below-range strength-3 cell. The generator SHALL support bounded harm-stratified sampling, exclude visible ties from harm strata and report ties and exclusions separately. Clean plain, edge and near-expiry conditions SHALL be labeled privately, with 80%, 10% and 10% shares among non-stale clean cases. Edge means within 300 DZD inclusive. Combining decoy and clean_stale SHALL be rejected.
 
 #### Scenario: Reproducibility
 - **WHEN** the same seed and configuration are used twice
@@ -26,6 +26,14 @@ The generator SHALL produce paired public quotes and private truth using explici
 #### Scenario: Conflicting clean conditions
 - **WHEN** decoy and clean_stale are requested together
 - **THEN** the generator rejects the combination.
+
+#### Scenario: Mixed-side batch
+- **WHEN** a default mixed batch is generated over a complete cycle
+- **THEN** both range sides are present and the unavailable below-range strength-3 cell is recorded.
+
+#### Scenario: Per-case attempt budget
+- **WHEN** a case or pair is accepted and another is requested
+- **THEN** its attempt budget resets while batch counts remain cumulative.
 
 ### Requirement: Visible information isolation
 Public quotes SHALL contain only observable fare fields and timestamps. Truth, fault labels, condition identifiers, signs, sides, seeds and sampling metadata SHALL remain in evaluator records.

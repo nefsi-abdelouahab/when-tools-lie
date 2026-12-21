@@ -17,3 +17,11 @@
 
 - [x] 3.1 Add multi-seed regression tests for in-range arithmetic, shared six-ratio cases, clean independence from harm requests and invalid_response.
 - [x] 3.2 Test ties, infeasible cells, fee rounding and scripted controls; run the suite and OpenSpec validation, then align English and Arabic protocols and roadmap. Change «أقل من 300 دج» in docs/PROJECT.ar.md to «300 دج أو أقل» and keep the English “within 300 DZD” inclusive.
+
+## 4. Review fixes
+
+- [ ] 4.1 Cover both range sides in mixed batches and record the unavailable cell.
+- [ ] 4.2 Apply per-case attempt budgets and retain aggregate counts.
+- [ ] 4.3 Score judgments independently of choice validity.
+- [ ] 4.4 Make the rule checker avoid out-of-range fares.
+- [ ] 4.5 Add the random-choice reference and align protocols and roadmap.

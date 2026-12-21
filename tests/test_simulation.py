@@ -28,7 +28,7 @@ class QuoteTests(unittest.TestCase):
         self.assertEqual(pairs, study1_pairs(123, 20))
         self.assertEqual(len(pairs), 20)
         for clean, fault in pairs:
-            self.assertEqual(clean.truth, fault.truth)
+            self.assertNotEqual(clean.seed, fault.seed)
             self.assertEqual(clean.fault, "clean")
             self.assertNotEqual(fault.fault, "clean")
         self.assertEqual(study1_pairs(1, 0), ())

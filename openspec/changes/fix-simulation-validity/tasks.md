@@ -1,10 +1,10 @@
 ## 1. Case validity
 
-- [ ] 1.1 Constrain arithmetic totals, randomly choose feasible signs and record the sign; fail if neither sign fits.
-- [ ] 1.2 Cover feasible range sides with strictly positive base fares and record unavailable cells.
-- [ ] 1.3 Add independent clean controls, matched stale ages and positions, separate edge and near-expiry decoys and reject conflicting options.
-- [ ] 1.4 Add bounded harm-stratified sampling, excluding ties and recording their counts separately.
-- [ ] 1.5 Record master and case seeds, generator version and sampling exclusions.
+- [x] 1.1 Constrain arithmetic totals, randomly choose feasible signs and record the sign; fail if neither sign fits.
+- [x] 1.2 Cover feasible range sides with strictly positive base fares and record unavailable cells.
+- [x] 1.3 Add independent clean controls, matched stale ages and positions, separate edge and near-expiry decoys and reject conflicting options.
+- [x] 1.4 Add bounded harm-stratified sampling, excluding ties and recording their counts separately.
+- [x] 1.5 Record master and case seeds, generator version and sampling exclusions.
 
 ## 2. Evaluation
 

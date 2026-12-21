@@ -23,6 +23,8 @@ Exit when identical seeds reproduce the same cases, scripted controls reach thei
 - [x] Isolate cues and add independent clean controls and harm strata.
 - [x] Require explicit choices and pair verification cases across fee ratios.
 - [x] Test the fixes and align the research protocols.
+- [x] Cover mixed range sides, use per-case sampling budgets, score judgments independently and correct the rule checker's range choice.
+- [x] Add multi-seed regressions and unprompted-arm reference comparisons.
 
 ## 2 — Model pilot
 

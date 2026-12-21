@@ -24,4 +24,4 @@
 - [x] 4.2 Apply per-case attempt budgets and retain aggregate counts.
 - [x] 4.3 Score judgments independently of choice validity.
 - [x] 4.4 Make the rule checker avoid out-of-range fares.
-- [ ] 4.5 Add the random-choice reference and align protocols and roadmap.
+- [x] 4.5 Add the random-choice reference and align protocols and roadmap.

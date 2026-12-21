@@ -4,13 +4,12 @@ These instructions cover the whole repository.
 
 ## Current scope
 
-The owner approved the offline-simulation implementation. Keep model-provider calls and further implementation outside the approved change until explicitly requested. Preserve existing project files and tests.
+The offline-simulation change is archived. The owner approved implementation of fix-simulation-validity. Keep model-provider calls outside this change and preserve existing work.
 
 ## OpenSpec review gate
 
-Before implementing any OpenSpec change, present its proposal, design, specifications and tasks to the owner for review. Wait for the owner to explicitly approve implementation of that change. Creating or validating specifications does not grant approval. If approval is pending, do not edit implementation code, run implementation tests or experiments, or continue apply tasks. Preserve existing work and report its status.
+The owner explicitly approved fix-simulation-validity for implementation after reviewing its proposal, design, specifications and tasks. Other OpenSpec changes require explicit owner approval before implementation. Creating or validating specifications does not grant approval.
 
-The owner approved implementation of offline-simulation. Other changes still require explicit approval before implementation.
 ## Before making changes
 
 Read [README](README.md), [the protocol](docs/PROJECT.md) and [the roadmap](ROADMAP.md). Check Git status and preserve unrelated work. Keep the Arabic and English protocols aligned. State which work is planned and which has been verified.

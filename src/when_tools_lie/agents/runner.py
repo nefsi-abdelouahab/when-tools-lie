@@ -30,6 +30,12 @@ class BudgetExceeded(Exception):
 class _Usage:
     def __init__(self, calls: int = 0, tokens: int = 0):
         self.calls, self.tokens = calls, tokens
+        self.last_call_at: float | None = None
+        self.remaining_requests: int | None = None  # provider's daily allowance
+
+
+# Most calls an attempt can make, so a run never starts one it cannot finish.
+CALLS_NEEDED = {"reflection": 2, "verify": 3}
 
 
 class _Caller:
@@ -51,8 +57,16 @@ class _Caller:
                     or self.usage.tokens + estimate > limits.max_tokens):
                 self.stop_reason = "limit"
                 raise BudgetExceeded
+            if self.usage.last_call_at is not None and self.manifest.min_interval_s:
+                gap = self.clock() - self.usage.last_call_at
+                if gap < self.manifest.min_interval_s:
+                    self.sleep(self.manifest.min_interval_s - gap)
             started = self.clock()
             resp = self.adapter.complete(request)
+            self.usage.last_call_at = self.clock()
+            remaining = (resp.extra or {}).get("remaining_requests")
+            if remaining is not None:
+                self.usage.remaining_requests = remaining
             known = resp.input_tokens is not None and resp.output_tokens is not None
             used = resp.input_tokens + resp.output_tokens if known else estimate
             self.usage.calls += 1
@@ -66,6 +80,7 @@ class _Caller:
                 "input_tokens": resp.input_tokens, "output_tokens": resp.output_tokens,
                 "usage_reported": known, "charged_tokens": used,
                 "model_id": resp.model_id, "latency_s": resp.latency_s,
+                "extra": resp.extra,
             })
             if resp.status == "rate_limited":
                 wait = resp.retry_after_s
@@ -122,6 +137,13 @@ def run(manifest: Manifest, adapter: Adapter, log_path: str | Path, *,
     for attempt in plan.order:
         if attempt.attempt_id in done:
             continue
+        needed = CALLS_NEEDED.get(attempt.arm, 1)
+        if usage.remaining_requests is not None and usage.remaining_requests < needed:
+            stopped = "provider_daily_limit"
+            _append(log_path, {"type": "event", "event": "stop", "manifest_id": mid,
+                               "reason": stopped, "next_attempt": attempt.attempt_id,
+                               "remaining_requests": usage.remaining_requests, "at": clock()})
+            break
         caller = _Caller(adapter, manifest, usage, sleep, clock)
         planned = plan.cases[attempt.case_key]
         s = manifest.settings

@@ -3,22 +3,29 @@
     python -m when_tools_lie.agents preview experiments/pilot/manifest.json
     python -m when_tools_lie.agents mock-run experiments/pilot/manifest.json runs/mock.jsonl
     python -m when_tools_lie.agents replay experiments/pilot/manifest.json runs/mock.jsonl
+    python -m when_tools_lie.agents live-run experiments/pilot/manifest.json runs/pilot-1.jsonl
 
-Live runs are not available here until the provider adapter exists and the
-owner approves a live manifest.
+live-run refuses unless the manifest is in live mode, complete and approved
+by the owner, and the Groq key is available from the environment or the
+git-ignored .env. Rerun the same command to resume after a daily-limit stop.
 """
 import json
 import sys
 from collections import Counter
+from pathlib import Path
 
+from .credentials import load_credential
+from .groq import GroqAdapter
 from .manifest import load_manifest
 from .mock import MockAdapter
 from .plan import preview
-from .runner import replay, run
+from .runner import LiveRunRefused, replay, run
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[0] not in ("preview", "mock-run", "replay"):
+    if len(argv) < 2 or argv[0] not in ("preview", "mock-run", "replay", "live-run"):
         print(__doc__)
         return 2
     manifest = load_manifest(argv[1])
@@ -29,6 +36,20 @@ def main(argv: list[str]) -> int:
             print("mock-run needs a manifest in mock mode")
             return 2
         print(json.dumps(run(manifest, MockAdapter(), argv[2]), indent=2))
+    elif argv[0] == "live-run":
+        if manifest.provider != "groq":
+            print("live-run supports the groq provider only")
+            return 2
+        try:
+            adapter = GroqAdapter(load_credential("GROQ_API_KEY", ROOT), manifest.model or "",
+                                  timeout_s=manifest.timeout_s,
+                                  options=manifest.provider_options)
+            summary = run(manifest, adapter, argv[2],
+                          reserved_seeds=ROOT / "experiments" / "reserved-seeds.json")
+        except (LiveRunRefused, ValueError, RuntimeError) as err:
+            print(err)
+            return 1
+        print(json.dumps(summary, indent=2))
     else:
         rows = replay(manifest, argv[2])
         print(json.dumps({"attempts": len(rows),

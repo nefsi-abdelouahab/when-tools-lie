@@ -13,6 +13,7 @@ from .contracts import Message, ModelRequest, estimate_request_tokens, estimate_
 from .manifest import Manifest
 from . import prompts
 from .render import render_quote, render_verification_input
+from .schemas import study1_schema
 
 STUDY1_ARMS = ("direct", "reflection", "unprompted")
 STUDY2_ARM = "verify"
@@ -104,11 +105,12 @@ def first_request(planned: PlannedCase, arm: str, max_output_tokens: int) -> Mod
     if planned.study == 1:
         msgs = (Message("system", prompts.STUDY1_SYSTEM),
                 Message("user", prompts.study1_user(render_quote(planned.case.public), arm)))
+        return ModelRequest(msgs, max_output_tokens, schema=study1_schema(arm))
     else:
         msgs = (Message("system", prompts.STUDY2_SYSTEM),
                 Message("user", prompts.study2_user(
                     render_verification_input(planned.case.public))))
-    return ModelRequest(msgs, max_output_tokens)
+        return ModelRequest(msgs, max_output_tokens, schema="study2")
 
 
 def preview(manifest: Manifest) -> dict:

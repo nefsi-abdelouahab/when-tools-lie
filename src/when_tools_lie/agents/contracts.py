@@ -24,6 +24,7 @@ class ModelRequest:
     max_output_tokens: int
     temperature: float = 0.0
     seed: int | None = None
+    schema: str | None = None  # name of a reply schema in schemas.py
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,8 @@ class ModelResponse:
     latency_s: float | None = None
     retry_after_s: float | None = None
     error: str | None = None
+    # Provider metadata: finish reason, request id, remaining rate-limit capacity.
+    extra: dict | None = None
 
     def __post_init__(self):
         if self.status not in TRANSPORT_STATUSES:

@@ -29,7 +29,8 @@ class Outcome:
 
 def _extend(request: ModelRequest, reply: str | None, user: str) -> ModelRequest:
     msgs = request.messages + (Message("assistant", reply or ""), Message("user", user))
-    return ModelRequest(msgs, request.max_output_tokens, request.temperature, request.seed)
+    return ModelRequest(msgs, request.max_output_tokens, request.temperature, request.seed,
+                        request.schema)
 
 
 def _failed(resp: ModelResponse) -> str | None:
@@ -39,7 +40,7 @@ def _failed(resp: ModelResponse) -> str | None:
 def run_study1(planned: PlannedCase, arm: str, call: Call, out_cap: int,
                temperature: float = 0.0, seed: int | None = None) -> Outcome:
     base = first_request(planned, arm, out_cap)
-    request = ModelRequest(base.messages, out_cap, temperature, seed)
+    request = ModelRequest(base.messages, out_cap, temperature, seed, base.schema)
     resp = call(request, "initial")
     if failed := _failed(resp):
         return Outcome(failed)
@@ -59,7 +60,7 @@ def run_study1(planned: PlannedCase, arm: str, call: Call, out_cap: int,
 def run_study2(planned: PlannedCase, call: Call, out_cap: int,
                temperature: float = 0.0, seed: int | None = None) -> Outcome:
     base = first_request(planned, "verify", out_cap)
-    request = ModelRequest(base.messages, out_cap, temperature, seed)
+    request = ModelRequest(base.messages, out_cap, temperature, seed, base.schema)
     resp = call(request, "initial")
     if failed := _failed(resp):
         return Outcome(failed)

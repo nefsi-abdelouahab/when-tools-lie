@@ -19,7 +19,13 @@ The Groq API is OpenAI-compatible, so the adapter is a single standard-library (
 **Proposed live settings** (recorded in the manifest, approved with it):
 - temperature 0 and a requested seed, recorded even where the provider ignores them;
 - zero retries; 60-second timeout per call;
-- hard limits of 1,200 calls and 1,500,000 total tokens, with execution stopping before any request that could exceed them.
+- hard limits of 1,200 calls and 2,500,000 total tokens, with execution stopping before any request that could exceed them. The token ceiling covers the conservative worst case of a 1,024-token output cap, which leaves room for reasoning tokens. Expected use is about 0.5M tokens.
+
+**Pinned model and verified limits (task 3.2–3.3, 22 December 2026).**
+- **Model.** The model is `openai/gpt-oss-120b`, an open-weight model listed as production on Groq. It is the only large production open-weight model available to the key; the other candidates are preview models.
+- **Output and reasoning.** Strict `json_schema` output is used, with `reasoning_effort` set to `low` and `include_reasoning` false. The model reasons internally before answering, so the direct arm is the model's first visible answer, not reasoning-free. Self-reflection adds a second, explicit review call on top of that.
+- **Probe call.** One call outside the study cases confirmed the parameters. It also confirmed the free-tier limits: 100 requests per day and 8,000 tokens per minute.
+- **Run pacing.** Calls are spaced 6.5 seconds apart for the 10-requests-per-minute limit. The runner stops before starting an attempt that the remaining daily allowance cannot finish, so day boundaries never cut an attempt. At about 830 calls the pilot needs roughly nine daily sessions, each resumed with the same command.
 
 ### Strategies
 Study 1 prompted direct selection returns choice, boolean fault judgment and optional suspected flight. Self-reflection makes a provisional call followed by one review call with the same public quote and provisional response. Unprompted selection requests choice only and does not mention faults. Persist both self-reflection responses and score the final one. Missing fields are preserved as missing, never filled from hidden truth. The extra call is part of self-reflection's cost. If the provisional call fails at transport level, the attempt fails and no review call is made. If the provisional response is malformed, the review call still runs on its raw text, and the provisional status is recorded.

@@ -46,6 +46,8 @@ class Manifest:
     retries: int = 0
     timeout_s: float = 60.0
     rate_limit_max_wait_s: float = 120.0
+    min_interval_s: float = 0.0  # pacing between calls, for per-minute limits
+    provider_options: dict = field(default_factory=dict)
     analysis: dict = field(default_factory=dict)
     free_tier_confirmed: bool = False
     approved: bool = False

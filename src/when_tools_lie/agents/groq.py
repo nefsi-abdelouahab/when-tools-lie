@@ -16,6 +16,7 @@ Key pool (owner's decision, 22 Dec 2026): the adapter may hold several keys and
 uses them round robin. A 429 on one key cools that key for its retry-after and
 the same request goes to the next available key; only when every key is cooling
 does the adapter report rate_limited, with the shortest remaining cooldown.
+A key rejected with 401/403 is dropped for the run and the request moves on.
 The same model and host serve every key, so rotation changes no condition.
 Each reply records the 1-based key index (never the key) and the hops taken.
 """
@@ -86,6 +87,7 @@ class GroqAdapter:
 
     def complete(self, request: ModelRequest) -> ModelResponse:
         hops = 0
+        last_auth_error = None
         n = len(self._keys)
         for step in range(n):
             i = (self._next + step) % n
@@ -95,6 +97,14 @@ class GroqAdapter:
             limits = resp.extra or {}
             if limits.get("remaining_requests") is not None:
                 self._remaining[i] = limits["remaining_requests"]
+            if resp.status == "provider_error" and (resp.error or "").startswith(
+                    ("HTTP 401", "HTTP 403")):
+                # A rejected key never reached the model: drop it for the run.
+                self._until[i] = float("inf")
+                self._remaining[i] = 0
+                hops += 1
+                last_auth_error = resp
+                continue
             if resp.status == "rate_limited":
                 wait = resp.retry_after_s
                 self._until[i] = self._clock() + (self._cooldown_default if wait is None
@@ -105,7 +115,10 @@ class GroqAdapter:
             return replace(resp, extra={**limits, "key_index": i + 1,
                                         "rate_limited_hops": hops,
                                         "remaining_requests": self.remaining_requests()})
-        wait = max(0.0, min(self._until) - self._clock())
+        if all(u == float("inf") for u in self._until):
+            return last_auth_error or ModelResponse("provider_error",
+                                                    error="every key was rejected")
+        wait = max(0.0, min(u for u in self._until if u != float("inf")) - self._clock())
         return ModelResponse("rate_limited", latency_s=0.0, retry_after_s=wait,
                              error="HTTP 429 on every key",
                              extra={"rate_limited_hops": hops, "keys": n,

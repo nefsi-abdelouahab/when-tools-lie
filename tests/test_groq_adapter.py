@@ -168,6 +168,21 @@ class KeyRotationTests(unittest.TestCase):
         again = adapter.complete(REQUEST)    # nothing is sent while all keys cool
         self.assertEqual((again.status, used), ("rate_limited", [1, 2, 3]))
 
+    def test_rejected_key_is_dropped(self):
+        now = {"t": 0.0}
+        okr = FakeResponse(OK_BODY, headers(x_ratelimit_remaining_requests=50))
+        bad = lambda: http_error(401, headers(), {"error": {"type": "invalid_request_error"}})
+        adapter, used = self.pool([bad(), okr, okr, okr], now)
+        first = adapter.complete(REQUEST)
+        self.assertEqual((first.status, first.extra["key_index"]), ("ok", 2))
+        adapter.complete(REQUEST)
+        adapter.complete(REQUEST)
+        self.assertEqual(used, [1, 2, 3, 2])  # key 1 is never tried again
+        dead, _ = self.pool([bad(), bad(), bad()], now)
+        resp = dead.complete(REQUEST)
+        self.assertEqual((resp.status, resp.error), ("provider_error",
+                                                     "HTTP 401: invalid_request_error"))
+
     def test_credential_pool(self):
         from unittest import mock
         import os

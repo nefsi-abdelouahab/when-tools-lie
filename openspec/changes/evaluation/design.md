@@ -45,7 +45,7 @@ What changes:
 
 - **Seeds.** New master seeds (8101, 8102, 8103) are reserved under `eval-1` in `experiments/reserved-seeds.json`. The existing check rejects any overlap with the pilot.
 - **Sample size.** `per_cell` 7 gives 350 Study 1 cases × 3 arms and 266 Study 2 tasks.
-- **Limits.** `max_calls` 3,000 and `max_tokens` 3,000,000. The preview gives 1,666–2,198 calls; the margin covers transport retries. The pilot averaged about 590 tokens a call.
+- **Limits.** `max_calls` 3,000 and `max_tokens` 6,000,000. The preview gives 1,666–2,198 calls; the margin covers transport retries. Its conservative token estimate, which assumes every reply uses the full output cap, is 5.29 million. The pilot averaged about 590 tokens a call, which suggests about 1.3 million in practice. On the free tier the token limit is a safety cap, not a cost.
 
 Changing the protocol would make the pilot's variance and the evaluation incomparable. That is why prompt version 2 and a different model are both rejected.
 

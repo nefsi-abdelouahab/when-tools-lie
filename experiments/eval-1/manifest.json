@@ -1,0 +1,49 @@
+{
+  "name": "eval-1",
+  "mode": "mock",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "seeds": {
+    "study1": 8101,
+    "study2": 8102,
+    "order": 8103
+  },
+  "limits": {
+    "max_calls": 3000,
+    "max_tokens": 6000000
+  },
+  "settings": {
+    "temperature": 0.0,
+    "seed": 20261222,
+    "max_output_tokens": 1024
+  },
+  "per_cell": 7,
+  "retries": 3,
+  "timeout_s": 60.0,
+  "rate_limit_max_wait_s": 120.0,
+  "min_interval_s": 6.5,
+  "provider_options": {
+    "reasoning_effort": "low",
+    "include_reasoning": false
+  },
+  "analysis": {
+    "unprompted_criterion": "lower bound of the two-sided 95% Wilson interval for correct choice on harmful arithmetic tasks exceeds 0.5",
+    "paired_min_effect_pp": 10,
+    "power": 0.8,
+    "alpha": 0.05,
+    "study2_primary": "agreement between the verification decision and the optimal policy decision",
+    "study2_min_effect_dzd": 20,
+    "study1_primary": "paired difference in detection (flagged) on non-stale fault cases, reflection minus direct, both arms valid",
+    "study2_comparator": "never verify, paired by task on the same valid tasks",
+    "study2_min_effect_pp": 10,
+    "bootstrap_seed": 20261223,
+    "bootstrap_resamples": 2000
+  },
+  "free_tier_confirmed": false,
+  "approved": false,
+  "prompt_version": "1",
+  "renderer_version": "1",
+  "manifest_version": "2",
+  "retry_wait_s": 30.0,
+  "require_model_match": true
+}

@@ -34,6 +34,15 @@ class _Usage:
         self.remaining_requests: int | None = None  # provider's daily allowance
 
 
+def is_transport_failure(resp: ModelResponse) -> bool:
+    """Failures where the request may never have reached the model: timeouts,
+    connection and name-resolution errors, HTTP 5xx. HTTP 4xx (429 is handled
+    as a rate limit) and anything the model produced are not transport failures."""
+    if resp.status == "timeout":
+        return True
+    return resp.status == "provider_error" and not (resp.error or "").startswith("HTTP 4")
+
+
 # Most calls an attempt can make, so a run never starts one it cannot finish.
 CALLS_NEEDED = {"reflection": 2, "verify": 3}
 
@@ -47,6 +56,7 @@ class _Caller:
         self.sleep, self.clock = sleep, clock
         self.records: list[dict] = []
         self.stop_reason: str | None = None
+        self.served_model: str | None = None  # set when the provider served another model
 
     def __call__(self, request: ModelRequest, kind: str) -> ModelResponse:
         limits = self.manifest.limits
@@ -89,9 +99,16 @@ class _Caller:
                     continue  # waiting for a rate limit is not a model retry
                 self.stop_reason = "rate_limit"
                 raise BudgetExceeded
-            if resp.status in ("provider_error", "timeout") and retry < self.manifest.retries:
+            if is_transport_failure(resp) and retry < self.manifest.retries:
                 retry += 1
+                if self.manifest.retry_wait_s:
+                    self.sleep(self.manifest.retry_wait_s)
                 continue
+            if (self.manifest.require_model_match and resp.status == "ok"
+                    and resp.model_id and resp.model_id != self.manifest.model):
+                self.served_model = resp.model_id
+                self.stop_reason = "model_mismatch"
+                raise BudgetExceeded
             return resp
 
 
@@ -177,8 +194,11 @@ def run(manifest: Manifest, adapter: Adapter, log_path: str | Path, *,
         })
         executed += 1
         if stopped:
-            _append(log_path, {"type": "event", "event": "stop", "manifest_id": mid,
-                               "reason": stopped, "next_attempt": None, "at": clock()})
+            event = {"type": "event", "event": "stop", "manifest_id": mid,
+                     "reason": stopped, "next_attempt": None, "at": clock()}
+            if caller.served_model:
+                event["served_model"] = caller.served_model
+            _append(log_path, event)
             break
     _append(log_path, {"type": "event", "event": "run_end", "manifest_id": mid,
                        "at": clock(), "executed": executed, "calls": usage.calls,

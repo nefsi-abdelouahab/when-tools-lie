@@ -4,7 +4,7 @@ These instructions cover the whole repository.
 
 ## Current scope
 
-The offline-simulation, fix-simulation-validity and model-pilot changes are archived; the pilot ran on an owner-approved live manifest and is reported in experiments/pilot/report.md. For evaluation the owner chose agreement with the optimal verification decision as the Study 2 primary outcome. No further live run may start without a newly approved manifest, and evaluation needs fresh, unreserved seeds. Preserve existing work.
+The offline-simulation, fix-simulation-validity and model-pilot changes are archived; the pilot ran on an owner-approved live manifest and is reported in experiments/pilot/report.md. For evaluation the owner chose agreement with the optimal verification decision as the Study 2 primary outcome. The evaluation change is open; the owner approved its offline implementation (tasks 1–3) and never-verify as the Study 2 comparator. The eval-1 manifest stays in mock mode and its seeds stay unreserved until the owner approves it for a live run (task 4.1). No further live run may start without a newly approved manifest, and evaluation needs fresh, unreserved seeds. Preserve existing work.
 
 ## OpenSpec review gate
 

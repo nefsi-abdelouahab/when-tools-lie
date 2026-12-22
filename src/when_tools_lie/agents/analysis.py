@@ -7,6 +7,7 @@ the report can be regenerated from runs/<name>.jsonl at any time.
 from collections import Counter, defaultdict
 from pathlib import Path
 from math import ceil, sqrt
+from random import Random
 from statistics import mean, median, pvariance, variance
 
 from ..evaluation.policies import (always_trust, rule_checker, scripted_verification,
@@ -265,7 +266,7 @@ def comparisons(manifest: Manifest, rows: list[dict]) -> dict:
     size = mean(len(v) for v in clusters.values()) if clusters else 0
     study2 = _paired(cmeans, a["study2_min_effect_dzd"], "draw (its fee-ratio variants together)",
                      "model regret against the optimal policy",
-                     a["study2_primary"] + " (DZD)",
+                     "mean regret against the optimal policy (DZD)",
                      "cluster means treated as independent units; pilot SD as true SD")
     if study2.get("sufficient"):
         icc_note = None
@@ -278,11 +279,192 @@ def comparisons(manifest: Manifest, rows: list[dict]) -> dict:
             "prompting_direct_vs_unprompted": prompting, "study2_regret": study2}
 
 
+def bootstrap(units: dict[str, list], statistic, seed: int, resamples: int) -> dict:
+    """Percentile cluster bootstrap. Each resample draws whole units with
+    replacement and keeps every item of a drawn unit together."""
+    names = sorted(units)
+    items = [x for n in names for x in units[n]]
+    point = statistic(items) if items else None
+    if len(names) < 2 or point is None:
+        return {"estimate": point, "units": len(names), "sufficient": False,
+                "note": "fewer than two resampling units: no supported interval"}
+    rng = Random(seed)
+    stats = []
+    for _ in range(resamples):
+        sample = [x for _ in names for x in units[names[rng.randrange(len(names))]]]
+        value = statistic(sample) if sample else None
+        if value is not None:
+            stats.append(value)
+    stats.sort()
+    if not stats or stats[0] == stats[-1]:
+        return {"estimate": point, "units": len(names), "sufficient": False,
+                "note": "no variation across resamples: no supported interval"}
+    lo = stats[int(0.025 * (len(stats) - 1))]
+    hi = stats[int(0.975 * (len(stats) - 1))]
+    return {"estimate": point, "units": len(names), "items": len(items),
+            "ci95": [lo, hi], "resamples": len(stats), "sufficient": True}
+
+
+def _mean(xs):
+    return mean(xs) if xs else None
+
+
+def _pair_unit(case_key: str) -> str:
+    cell, index = _study1_key(case_key)
+    return f"{cell}/{index}"
+
+
+def _verdict(result: dict, delta: float) -> dict:
+    if not result.get("sufficient"):
+        return {**result, "criterion_met": None}
+    lo, hi = result["ci95"]
+    return {**result, "smallest_effect": delta,
+            "ci_excludes_zero": lo > 0 or hi < 0,
+            "estimate_at_least_smallest_effect": abs(result["estimate"]) >= delta,
+            "criterion_met": (lo > 0 or hi < 0) and abs(result["estimate"]) >= delta}
+
+
+def evaluation_comparisons(manifest: Manifest, rows: list[dict]) -> dict:
+    """The comparisons pre-registered in a version 2 manifest, with
+    bootstrap intervals over whole clean/fault pairs (Study 1) or draws (Study 2)."""
+    a = manifest.analysis
+    seed, b = a["bootstrap_seed"], a["bootstrap_resamples"]
+    delta = a["paired_min_effect_pp"] / 100
+    plan = build_plan(manifest)
+    s1 = {(r["attempt_id"].split("|")[0], r["arm"]): r for r in rows if r["study"] == 1}
+
+    def paired_units(arm1, arm2, outcome, include):
+        units = defaultdict(list)
+        for key in sorted({k for k, _ in s1}):
+            r1, r2 = s1.get((key, arm1)), s1.get((key, arm2))
+            if not r1 or not r2 or not include(r1):
+                continue
+            v1, v2 = r1.get(outcome), r2.get(outcome)
+            if v1 is None or v2 is None:
+                continue
+            units[_pair_unit(key)].append(float(bool(v1)) - float(bool(v2)))
+        return units
+
+    detection = _verdict(bootstrap(paired_units("reflection", "direct", "detected",
+                                                lambda r: r["faulty"]), _mean, seed, b), delta)
+    prompting = bootstrap(paired_units("direct", "unprompted", "success",
+                                       lambda r: r["faulty"] and r["harmful"]), _mean, seed, b)
+
+    un = [r for (k, arm), r in s1.items() if arm == "unprompted" and r["status"] == "valid"
+          and r["faulty"] and r["harmful"] and r["cue"] == "arithmetic"]
+    k = sum(bool(r["success"]) for r in un)
+    ci = wilson(k, len(un))
+    unprompted = {"criterion": a["unprompted_criterion"], "k": k, "n": len(un),
+                  "wilson95": list(ci) if ci else None,
+                  "criterion_met": bool(ci and ci[0] > 0.5) if ci else None}
+
+    # Study 2: agreement with the optimal decision, model minus never-verify,
+    # paired by task; never-verify agrees exactly when optimal does not verify.
+    agree_units, regret_units = defaultdict(list), defaultdict(list)
+    for r in rows:
+        if r["study"] != 2 or r["status"] != "valid":
+            continue
+        key = r["attempt_id"].split("|")[0]
+        case = plan.cases[key].case
+        optimal = verify_policy(case.public, "optimal")
+        unit = _study2_cluster(key)
+        agree_units[unit].append(float(r["verified"] == optimal) - float(not optimal))
+        d = scripted_verification(case, "never")
+        never_regret = score_verification(case, d.verified, d.choice)["regret"]
+        regret_units[unit].append(r["regret"] - never_regret)
+    agreement = _verdict(bootstrap(agree_units, _mean, seed, b),
+                         a["study2_min_effect_pp"] / 100)
+    agreement["comparator"] = a["study2_comparator"]
+    regret = bootstrap(regret_units, _mean, seed, b)
+    regret.update(comparison="model minus never-verify, mean regret (DZD), secondary",
+                  smallest_effect=a["study2_min_effect_dzd"])
+    return {"study1_detection_reflection_minus_direct": detection,
+            "study1_unprompted_criterion": unprompted,
+            "study1_correct_choice_direct_minus_unprompted_supplementary": prompting,
+            "study2_agreement_model_minus_never": agreement,
+            "study2_regret_model_minus_never_secondary": regret}
+
+
+def study1_breakdown(manifest: Manifest, rows: list[dict]) -> dict:
+    """Per arm and cue x strength x harm (clean cases by condition), with the
+    scripted controls on the same valid cases."""
+    plan = build_plan(manifest)
+    out = {}
+    metrics = ("success", "detected", "false_alarm", "caution", "localized")
+    for arm in STUDY1_ARMS:
+        groups = defaultdict(list)
+        for r in rows:
+            if r["study"] != 1 or r["arm"] != arm or r["status"] != "valid":
+                continue
+            name = (f"{r['cue']}-s{r['strength']}-{'harmful' if r['harmful'] else 'harmless'}"
+                    if r["faulty"] else f"clean-{r['condition']}")
+            groups[name].append(r)
+        table = {}
+        for name, rs in sorted(groups.items()):
+            entry = {"model": {m: _rate(rs, m) for m in metrics
+                               if arm != "unprompted" or m == "success"}}
+            for pname, policy in (("always_trust", always_trust), ("rule_checker", rule_checker)):
+                srows = [score_quote(plan.cases[r["attempt_id"].split("|")[0]].case,
+                                     policy(plan.cases[r["attempt_id"].split("|")[0]].case.public))
+                         for r in rs]
+                entry[pname] = {"success": _rate(srows, "success")}
+            table[name] = entry
+        out[arm] = table
+    return out
+
+
+def study2_by_ratio(manifest: Manifest, rows: list[dict]) -> dict:
+    plan = build_plan(manifest)
+    groups = defaultdict(list)
+    for r in rows:
+        if r["study"] == 2 and r["status"] == "valid":
+            groups[r["cell"].split("-r")[-1]].append(r)
+
+    def summary(rs, decisions):
+        return {"n": len(rs), "verify_rate": _mean([float(v) for v in decisions]),
+                "mean_regret": _mean([x["regret"] for x in rs]),
+                "mean_total_cost": _mean([x["total_cost"] for x in rs])}
+    out = {}
+    for ratio, rs in sorted(groups.items()):
+        cases = [plan.cases[r["attempt_id"].split("|")[0]].case for r in rs]
+        optimal = [verify_policy(c.public, "optimal") for c in cases]
+        entry = {"model": {**summary(rs, [r["verified"] for r in rs]),
+                           "agreement": _mean([float(r["verified"] == o)
+                                               for r, o in zip(rs, optimal)])}}
+        for policy in ("never", "always", "optimal"):
+            ds = [scripted_verification(c, policy) for c in cases]
+            srows = [score_verification(c, d.verified, d.choice) for c, d in zip(cases, ds)]
+            entry[policy] = {**summary(srows, [d.verified for d in ds]),
+                             "agreement": _mean([float(d.verified == o)
+                                                 for d, o in zip(ds, optimal)])}
+        out[ratio] = entry
+    return out
+
+
+def failures_by_arm(records: list[dict]) -> dict:
+    out = {}
+    for arm in (*STUDY1_ARMS, STUDY2_ARM):
+        attempts = [r for r in records if r["type"] == "attempt" and r["arm"] == arm]
+        calls = [c for r in attempts for c in r["calls"]]
+        first = [c for c in calls if c["retry"] == 0]
+        out[arm] = {"attempts": len(attempts), "first_try_calls": len(first),
+                    "first_try_failures": sum(1 for c in first if c["status"] != "ok"),
+                    "retries": sum(1 for c in calls if c["retry"] > 0),
+                    "failed_attempts": sum(1 for r in attempts if r["status"] != "valid")}
+    return out
+
+
 def report(manifest: Manifest, log_path) -> dict:
     records = read_log(Path(log_path))
     rows = replay(manifest, log_path)
-    return {"manifest": manifest.name, "manifest_id": manifest.identity(),
-            "model": manifest.model, "per_cell": manifest.per_cell,
-            "coverage": coverage(manifest, records), "quality": quality(records),
-            "study1": study1_tables(manifest, rows), "study2": study2_tables(manifest, rows),
-            "comparisons": comparisons(manifest, rows)}
+    out = {"manifest": manifest.name, "manifest_id": manifest.identity(),
+           "model": manifest.model, "per_cell": manifest.per_cell,
+           "coverage": coverage(manifest, records), "quality": quality(records),
+           "study1": study1_tables(manifest, rows), "study2": study2_tables(manifest, rows),
+           "comparisons": comparisons(manifest, rows),
+           "study1_breakdown": study1_breakdown(manifest, rows),
+           "study2_by_ratio": study2_by_ratio(manifest, rows),
+           "failures_by_arm": failures_by_arm(records)}
+    if manifest.manifest_version == "2":
+        out["evaluation"] = evaluation_comparisons(manifest, rows)
+    return out

@@ -4,7 +4,7 @@ These instructions cover the whole repository.
 
 ## Current scope
 
-The offline-simulation and fix-simulation-validity changes are archived. The owner approved the offline implementation of model-pilot (tasks 1 and 2). No live provider call may be made until the owner separately approves a complete live manifest (task 3). Preserve existing work.
+The offline-simulation and fix-simulation-validity changes are archived. The owner approved the offline implementation of model-pilot (tasks 1 and 2). The owner approved the live manifest and the pilot has run (tasks 3 and 4 complete; see experiments/pilot/report.md). No further live run may start without a newly approved manifest, and evaluation needs fresh, unreserved seeds. Preserve existing work.
 
 ## OpenSpec review gate
 

@@ -3,6 +3,7 @@
     python -m when_tools_lie.agents preview experiments/pilot/manifest.json
     python -m when_tools_lie.agents mock-run experiments/pilot/manifest.json runs/mock.jsonl
     python -m when_tools_lie.agents replay experiments/pilot/manifest.json runs/mock.jsonl
+    python -m when_tools_lie.agents analyze experiments/pilot/manifest.json runs/pilot-1.jsonl
     python -m when_tools_lie.agents live-run experiments/pilot/manifest.json runs/pilot-1.jsonl
 
 live-run refuses unless the manifest is in live mode, complete and approved
@@ -15,6 +16,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from .analysis import report
 from .credentials import load_credential_pool
 from .groq import GroqAdapter
 from .manifest import load_manifest
@@ -26,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[0] not in ("preview", "mock-run", "replay", "live-run"):
+    if len(argv) < 2 or argv[0] not in ("preview", "mock-run", "replay", "live-run",
+                                          "analyze"):
         print(__doc__)
         return 2
     manifest = load_manifest(argv[1])
@@ -51,6 +54,8 @@ def main(argv: list[str]) -> int:
             print(err)
             return 1
         print(json.dumps(summary, indent=2))
+    elif argv[0] == "analyze":
+        print(json.dumps(report(manifest, argv[2]), indent=2, default=str))
     else:
         rows = replay(manifest, argv[2])
         print(json.dumps({"attempts": len(rows),

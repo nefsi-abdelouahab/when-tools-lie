@@ -4,11 +4,11 @@ These instructions cover the whole repository.
 
 ## Current scope
 
-The offline-simulation change is archived. The owner approved implementation of fix-simulation-validity. Keep model-provider calls outside this change and preserve existing work.
+The offline-simulation and fix-simulation-validity changes are archived. The owner approved the offline implementation of model-pilot (tasks 1 and 2). No live provider call may be made until the owner separately approves a complete live manifest (task 3). Preserve existing work.
 
 ## OpenSpec review gate
 
-The owner explicitly approved fix-simulation-validity for implementation after reviewing its proposal, design, specifications and tasks. Other OpenSpec changes require explicit owner approval before implementation. Creating or validating specifications does not grant approval.
+The owner explicitly approved the offline implementation of model-pilot after reviewing its proposal, design, specifications and tasks. Other OpenSpec changes require explicit owner approval before implementation. Creating or validating specifications does not grant approval.
 
 ## Before making changes
 

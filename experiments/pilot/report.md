@@ -127,6 +127,10 @@ How to read this for the evaluation:
   whether it is tested against a fixed value or as a paired difference between strategies), and report mean
   regret as secondary with a resampled interval. The criterion recorded in the manifest is not changed
   here.
+- **Owner decision (22 December 2026).** The owner accepted this recommendation. In the evaluation,
+  the Study 2 primary outcome is agreement between the agent's verification decision and the optimal
+  policy's decision. Mean regret is secondary, with a resampled interval. The evaluation manifest will
+  record the change; the pilot manifest keeps the criteria it ran under.
 
 ## 5. Limitations
 

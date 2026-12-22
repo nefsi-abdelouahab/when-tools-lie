@@ -2,7 +2,7 @@
 
 Can an AI agent notice a plausible error in a tool response before acting on it?
 
-**Offline simulation implemented.** The synthetic generators and scripted controls run locally. Model experiments and research results are still pending.
+**Model pilot complete.** The synthetic generators, scripted controls and a live pilot with `openai/gpt-oss-120b` have run; see the [pilot report](experiments/pilot/report.md). The pilot checks feasibility; evaluation results are still pending.
 
 [Study design](docs/PROJECT.md) · [شرح المشروع بالعربية](docs/PROJECT.ar.md) · [Roadmap](ROADMAP.md) · [Agent instructions](AGENTS.md)
 
@@ -33,7 +33,7 @@ Only pass the public quote fields to an agent. Case records contain evaluator-on
 | Directory | Intended use |
 |---|---|
 | `docs/` | English and Arabic research plans |
-| `src/when_tools_lie/agents/` | Decision strategies |
+| `src/when_tools_lie/agents/` | Prompts, strategies, provider adapters, runner, replay and pilot analysis |
 | `src/when_tools_lie/tools/` | Synthetic quotes, cues, controlled faults and the verification tool |
 | `src/when_tools_lie/evaluation/` | Hidden truth, optimal policy, scoring and metrics |
 | `experiments/` | Study configurations and run manifests |

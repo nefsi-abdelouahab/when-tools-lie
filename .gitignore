@@ -6,3 +6,6 @@ __pycache__/
 !.env.example
 .pytest_cache/
 
+
+# Local model-pilot logs (raw responses)
+runs/

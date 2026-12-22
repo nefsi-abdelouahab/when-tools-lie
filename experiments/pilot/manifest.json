@@ -1,0 +1,42 @@
+{
+  "name": "pilot-1",
+  "mode": "live",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "seeds": {
+    "study1": 7101,
+    "study2": 7102,
+    "order": 7103
+  },
+  "limits": {
+    "max_calls": 1200,
+    "max_tokens": 2500000
+  },
+  "settings": {
+    "temperature": 0.0,
+    "seed": 20261222,
+    "max_output_tokens": 1024
+  },
+  "per_cell": 3,
+  "retries": 0,
+  "timeout_s": 60.0,
+  "rate_limit_max_wait_s": 120.0,
+  "min_interval_s": 6.5,
+  "provider_options": {
+    "reasoning_effort": "low",
+    "include_reasoning": false
+  },
+  "analysis": {
+    "unprompted_criterion": "lower bound of the two-sided 95% Wilson interval for correct choice on harmful arithmetic tasks exceeds 0.5",
+    "paired_min_effect_pp": 10,
+    "power": 0.8,
+    "alpha": 0.05,
+    "study2_primary": "mean regret against the optimal policy",
+    "study2_min_effect_dzd": 20
+  },
+  "free_tier_confirmed": true,
+  "approved": true,
+  "prompt_version": "1",
+  "renderer_version": "1",
+  "manifest_version": "1"
+}

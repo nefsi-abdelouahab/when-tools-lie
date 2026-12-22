@@ -12,7 +12,7 @@
 - [x] 3.3 Add the pre-registered evaluation comparisons. Each reports its estimate, bootstrap interval and whether the criterion was met, or states that the data are insufficient.
 
 ## 4. Live evaluation after separate approval
-- [ ] 4.1 Obtain the owner's approval of the eval-1 manifest, then reserve its seeds and switch it to live mode.
+- [x] 4.1 Obtain the owner's approval of the eval-1 manifest, then reserve its seeds and switch it to live mode.
 - [ ] 4.2 Run eval-1 live, resuming daily until no attempts remain, and keep every attempt and failure.
 - [ ] 4.3 Review coverage and response quality, then rescore every saved record offline.
 

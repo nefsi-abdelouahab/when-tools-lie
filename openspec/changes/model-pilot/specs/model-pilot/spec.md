@@ -8,15 +8,23 @@ The runner SHALL default to offline mock mode. Live execution SHALL require an e
 - **THEN** no provider request is made and the missing inputs are reported.
 
 #### Scenario: Missing credential
-- **WHEN** a live run is requested and the GOOGLE_API_KEY environment variable is not set
+- **WHEN** a live run is requested and the GROQ_API_KEY environment variable is not set
 - **THEN** no provider request is made and the missing variable is reported by name only.
 
-### Requirement: Gemini adapter
-The live adapter SHALL call the Google Gemini API with the model named in the approved manifest, using only the Python standard library. It SHALL record the model version string returned by the API, token usage when reported and latency for every call. It SHALL stop before any request that could exceed the approved call, token or spending limits.
+### Requirement: Groq adapter
+The live adapter SHALL call the Groq OpenAI-compatible API on the free tier, with the open-weight model named in the approved manifest, using only the Python standard library. It SHALL record the model identifier returned by the API, token usage when reported and latency for every call. It SHALL stop before any request that could exceed the approved call or token limits. It SHALL honour rate-limit responses without counting them as model retries, and the runner SHALL resume from its logs without repeating recorded attempts.
 
 #### Scenario: Usage not reported
 - **WHEN** a response does not report token usage
 - **THEN** usage is recorded as unavailable and the budget check uses the conservative request limit.
+
+#### Scenario: Rate limit
+- **WHEN** the provider returns a rate-limit response
+- **THEN** the runner waits as directed or stops with budget_stop, and no model answer is fabricated or repeated.
+
+#### Scenario: Resume
+- **WHEN** a stopped run is resumed
+- **THEN** attempts that already have log records are skipped and the remaining attempts continue in the recorded shuffled order.
 
 ### Requirement: Strategy contracts
 The runner SHALL implement prompted direct selection, two-call self-reflection and unprompted choice-only selection. Study 2 SHALL support at most one optional verification lookup. Missing output fields SHALL not be synthesized.

@@ -14,8 +14,8 @@
 
 ## 3. Live pilot after separate approval
 - [ ] 3.1 Agree on the evaluation comparison, minimum effect, precision/power targets and the criterion for exceeding the random baseline, and record them in the manifest.
-- [ ] 3.2 Complete the live manifest with the decided provider (Gemini, gemini-3.1-flash-lite), the settings, the pilot size and the limits, and obtain the owner's approval of the manifest.
-- [ ] 3.3 Implement the standard-library Gemini adapter, verify endpoint, usage fields and prices against current official documentation, and set the money cap.
+- [ ] 3.2 Pin an open-weight Groq model from the current model list and complete the live manifest with the settings, pilot size and limits, then obtain the owner's approval of the manifest.
+- [ ] 3.3 Implement the standard-library Groq adapter with rate-limit handling and resume, and verify endpoint, usage fields and free-tier limits against current official documentation.
 - [ ] 3.4 Execute the approved pilot and preserve every attempt and failure.
 - [ ] 3.5 Review coverage and response quality, then rescore saved records offline.
 

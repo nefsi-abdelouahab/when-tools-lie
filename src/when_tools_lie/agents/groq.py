@@ -153,8 +153,17 @@ class GroqAdapter:
                 return ModelResponse("rate_limited", latency_s=latency,
                                      retry_after_s=limits["retry_after"],
                                      error="HTTP 429", extra=limits)
+            kind, code, generated = _error_fields(err)
+            if code == "json_validate_failed":
+                # The model answered but its output broke the strict schema: that is
+                # the model's invalid response, not a provider failure. No text is
+                # passed on, so the parser records invalid_response.
+                return ModelResponse("ok", None, latency_s=latency, error=None,
+                                     extra={**limits, "rejected_output": code,
+                                            "failed_generation": generated})
+            label = f"{kind}/{code}" if code else kind
             return ModelResponse("provider_error", latency_s=latency,
-                                 error=f"HTTP {err.code}: {_error_type(err)}", extra=limits)
+                                 error=f"HTTP {err.code}: {label}", extra=limits)
         except (socket.timeout, TimeoutError):
             return ModelResponse("timeout", latency_s=self._clock() - started, error="timeout")
         except urllib.error.URLError as err:
@@ -179,9 +188,12 @@ class GroqAdapter:
                              data.get("model"), latency, extra=extra)
 
 
-def _error_type(err: urllib.error.HTTPError) -> str:
-    """The error classification only; the message body is not copied into logs."""
+def _error_fields(err: urllib.error.HTTPError) -> tuple[str, str | None, str | None]:
+    """Error type, error code and, for a schema failure, the model's own output.
+    The provider's free-text message is not copied into logs."""
     try:
-        return str(json.loads(err.read().decode("utf-8"))["error"].get("type", "error"))
+        e = json.loads(err.read().decode("utf-8"))["error"]
+        return (str(e.get("type", "error")), e.get("code"),
+                e.get("failed_generation") if e.get("code") == "json_validate_failed" else None)
     except Exception:
-        return "error"
+        return "error", None, None

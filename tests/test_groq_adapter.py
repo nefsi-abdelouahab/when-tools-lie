@@ -114,6 +114,21 @@ class GroqAdapterTests(unittest.TestCase):
         self.assertEqual(server.error, "HTTP 500: server_error")
         self.assertNotIn(SECRET, repr(self.adapter(None, [])))
 
+    def test_schema_failure_is_an_invalid_response(self):
+        err = http_error(400, headers(), {"error": {
+            "type": "invalid_request_error", "code": "json_validate_failed",
+            "message": "Failed to generate JSON", "failed_generation": '{"choice": 3}'}})
+        resp = self.adapter(err, []).complete(REQUEST)
+        self.assertEqual((resp.status, resp.text, resp.extra["rejected_output"],
+                          resp.extra["failed_generation"]),
+                         ("ok", None, "json_validate_failed", '{"choice": 3}'))
+        from when_tools_lie.agents.parsing import parse_study1
+        self.assertEqual(parse_study1(resp.text, True).status, "invalid_response")
+        other = http_error(400, headers(), {"error": {"type": "invalid_request_error",
+                                                      "code": "model_not_found"}})
+        self.assertEqual(self.adapter(other, []).complete(REQUEST).error,
+                         "HTTP 400: invalid_request_error/model_not_found")
+
     def test_missing_content_and_usage(self):
         body = {"choices": [{"finish_reason": "length", "message": {"content": None}}]}
         resp = self.adapter(FakeResponse(body, headers()), []).complete(REQUEST)

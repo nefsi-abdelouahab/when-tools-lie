@@ -3,7 +3,7 @@
 - [ ] 1.2 Define versioned manifests, the renderer, response schemas with an abstention field and prompt templates for owner review. Check that Study 1 prompts name no cue types, check rules or fault rates.
 - [ ] 1.3 Implement a coverage preview and call/token budget estimate using existing generated cases.
 - [ ] 1.4 Define the fixed status vocabulary and its mapping to the existing scorers.
-- [ ] 1.5 Add the log directory to .gitignore and read credentials from environment variables only.
+- [ ] 1.5 Add the log directory to .gitignore, load credentials from the environment or the git-ignored .env, and refuse live runs if .env is tracked or not ignored.
 
 ## 2. Offline implementation
 - [ ] 2.1 Implement the three Study 1 strategies with isolated sessions and byte-identical quote text across arms.

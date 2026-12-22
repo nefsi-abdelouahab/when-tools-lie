@@ -8,7 +8,7 @@ The runner SHALL default to offline mock mode. Live execution SHALL require an e
 - **THEN** no provider request is made and the missing inputs are reported.
 
 #### Scenario: Missing credential
-- **WHEN** a live run is requested and the GROQ_API_KEY environment variable is not set
+- **WHEN** a live run is requested and GROQ_API_KEY is set neither in the environment nor in the git-ignored .env file
 - **THEN** no provider request is made and the missing variable is reported by name only.
 
 ### Requirement: Groq adapter
@@ -81,7 +81,7 @@ Each case-strategy attempt SHALL start an isolated session. Public requests SHAL
 - **THEN** their conversations do not share history.
 
 ### Requirement: Complete accounting and replay
-All attempts, tool calls, failures and retries SHALL be logged locally with available usage, in a directory excluded from Git. Failed attempts SHALL remain in denominators. Credentials SHALL be read from environment variables only and SHALL NOT appear in manifests, prompts or logs. Replay SHALL require no network calls and SHALL use existing scoring rules.
+All attempts, tool calls, failures and retries SHALL be logged locally with available usage, in a directory excluded from Git. Failed attempts SHALL remain in denominators. Credentials SHALL be read from the environment or from a git-ignored .env file at the repository root, and SHALL NOT appear in manifests, prompts, logs, test fixtures or error messages. The runner SHALL refuse a live run if .env is not ignored by Git. Replay SHALL require no network calls and SHALL use existing scoring rules.
 
 #### Scenario: Missing choice
 - **WHEN** a response lacks a choice but includes a valid boolean judgment

@@ -1,6 +1,6 @@
 {
   "name": "pilot-1",
-  "mode": "mock",
+  "mode": "live",
   "provider": "groq",
   "model": "openai/gpt-oss-120b",
   "seeds": {
@@ -34,8 +34,8 @@
     "study2_primary": "mean regret against the optimal policy",
     "study2_min_effect_dzd": 20
   },
-  "free_tier_confirmed": false,
-  "approved": false,
+  "free_tier_confirmed": true,
+  "approved": true,
   "prompt_version": "1",
   "renderer_version": "1",
   "manifest_version": "1"

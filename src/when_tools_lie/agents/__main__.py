@@ -6,15 +6,16 @@
     python -m when_tools_lie.agents live-run experiments/pilot/manifest.json runs/pilot-1.jsonl
 
 live-run refuses unless the manifest is in live mode, complete and approved
-by the owner, and the Groq key is available from the environment or the
-git-ignored .env. Rerun the same command to resume after a daily-limit stop.
+by the owner, and at least one Groq key (GROQ_API_KEY, GROQ_API_KEY_1..n) is
+available from the environment or the git-ignored .env; several keys rotate.
+Rerun the same command to resume after a daily-limit stop.
 """
 import json
 import sys
 from collections import Counter
 from pathlib import Path
 
-from .credentials import load_credential
+from .credentials import load_credential_pool
 from .groq import GroqAdapter
 from .manifest import load_manifest
 from .mock import MockAdapter
@@ -41,7 +42,7 @@ def main(argv: list[str]) -> int:
             print("live-run supports the groq provider only")
             return 2
         try:
-            adapter = GroqAdapter(load_credential("GROQ_API_KEY", ROOT), manifest.model or "",
+            adapter = GroqAdapter(load_credential_pool("GROQ_API_KEY", ROOT), manifest.model or "",
                                   timeout_s=manifest.timeout_s,
                                   options=manifest.provider_options)
             summary = run(manifest, adapter, argv[2],

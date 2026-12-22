@@ -121,6 +121,68 @@ class GroqAdapterTests(unittest.TestCase):
         self.assertEqual(resp.extra["finish_reason"], "length")
 
 
+class KeyRotationTests(unittest.TestCase):
+    KEYS = ["gsk_key_one", "gsk_key_two", "gsk_key_three"]
+
+    def pool(self, script, now):
+        """script: per-call results in order; records which key each call used."""
+        used = []
+
+        def opener(req, timeout):
+            used.append(self.KEYS.index(req.get_header("Authorization")[7:]) + 1)
+            result = script.pop(0)
+            if isinstance(result, BaseException):
+                raise result
+            return result
+        adapter = GroqAdapter(self.KEYS, "openai/gpt-oss-120b", opener=opener,
+                              clock=lambda: now["t"])
+        return adapter, used
+
+    def test_round_robin_and_failover_on_429(self):
+        now = {"t": 0.0}
+        okr = lambda left: FakeResponse(OK_BODY, headers(x_ratelimit_remaining_requests=left))
+        script = [okr(90), http_error(429, headers(retry_after=30)), okr(80), okr(70), okr(60)]
+        adapter, used = self.pool(script, now)
+        first = adapter.complete(REQUEST)
+        second = adapter.complete(REQUEST)   # key 2 is limited, so key 3 serves it
+        self.assertEqual((first.extra["key_index"], first.extra["rate_limited_hops"]), (1, 0))
+        self.assertEqual((second.status, second.extra["key_index"],
+                          second.extra["rate_limited_hops"]), ("ok", 3, 1))
+        self.assertIsNone(second.extra["remaining_requests"])  # key 2 never reported
+        third = adapter.complete(REQUEST)    # back to key 1; key 2 still cooling
+        self.assertEqual(third.extra["key_index"], 1)
+        now["t"] = 31.0
+        fourth = adapter.complete(REQUEST)   # key 2 cooled down
+        self.assertEqual(fourth.extra["key_index"], 2)
+        self.assertEqual(used, [1, 2, 3, 1, 2])
+        self.assertEqual(fourth.extra["remaining_requests"], 70 + 60 + 80)
+        self.assertNotIn("gsk_key", repr(adapter) + repr(fourth))
+
+    def test_every_key_limited_reports_the_shortest_wait(self):
+        now = {"t": 0.0}
+        script = [http_error(429, headers(retry_after=w)) for w in (50, 20, 40)]
+        adapter, used = self.pool(script, now)
+        resp = adapter.complete(REQUEST)
+        self.assertEqual((resp.status, resp.retry_after_s), ("rate_limited", 20.0))
+        self.assertEqual(used, [1, 2, 3])
+        again = adapter.complete(REQUEST)    # nothing is sent while all keys cool
+        self.assertEqual((again.status, used), ("rate_limited", [1, 2, 3]))
+
+    def test_credential_pool(self):
+        from unittest import mock
+        import os
+        from when_tools_lie.agents.credentials import CredentialError, load_credential_pool
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"GROQ_API_KEY_10": "k10", "GROQ_API_KEY_2": "k2", "GROQ_API_KEY": "k0",
+                   "GROQ_API_KEY_1": "k0", "GROQ_API_KEYS": "ignored"}
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(load_credential_pool("GROQ_API_KEY", root), ["k0", "k2", "k10"])
+            with mock.patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(CredentialError, "Missing credential"):
+                    load_credential_pool("GROQ_API_KEY", root)
+
+
 class RunnerCapacityTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

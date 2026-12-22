@@ -14,6 +14,8 @@ The Groq API is OpenAI-compatible, so the adapter is a single standard-library (
 
 **Free tier only.** No billing is enabled and no money cap applies. The binding limits are calls, tokens and the provider's rate limits. Task 3.3 verifies the endpoint, request format, usage fields and the current free-tier rate limits for the pinned model against Groq's official documentation. The runner respects rate-limit responses: it waits as the response directs, or stops with status budget_stop. A rate-limited request is never counted as a retry of the model's answer.
 
+**Key pool (owner's decision, 22 Dec 2026).** The owner supplies several Groq keys (`GROQ_API_KEY` and `GROQ_API_KEY_1..n`, all in the git-ignored `.env`). The adapter uses them round robin. A rate-limited key cools for its `retry-after` and the same request goes to the next available key; the runner waits or stops only when every key is cooling. Every key reaches the same model on the same host with the same settings, so rotation changes no experimental condition. Each call records the 1-based key index, never the key, and the number of rate-limited hops, so any per-key difference can be checked afterwards.
+
 **Multi-day runs.** Free-tier daily token limits may not cover the pilot in one day. The runner can therefore resume from its logs. It never repeats an attempt that already has a record, and it records each session's start and end time. The shuffled attempt order keeps day-to-day drift from lining up with a strategy or cell.
 
 **Proposed live settings** (recorded in the manifest, approved with it):

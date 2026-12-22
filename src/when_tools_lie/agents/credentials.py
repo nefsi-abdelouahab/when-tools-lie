@@ -53,3 +53,21 @@ def load_credential(name: str, root: Path) -> str:
     if not value:
         raise CredentialError(f"Missing credential: {name}")
     return value
+
+
+def load_credential_pool(name: str, root: Path) -> list[str]:
+    """NAME, then NAME_1..NAME_n in numeric order, from the environment and the
+    git-ignored .env (environment wins per variable). Duplicates are dropped.
+    Errors name the variable only."""
+    problems = env_file_problems(root)
+    if problems:
+        raise CredentialError("Live run refused: " + "; ".join(problems))
+    values = parse_env_file(root / ENV_FILE) if (root / ENV_FILE).exists() else {}
+    values.update({k: v for k, v in os.environ.items() if v})
+    numbered = re.compile(rf"^{re.escape(name)}_(\d+)$")
+    names = [name] + sorted((k for k in values if numbered.match(k)),
+                            key=lambda k: int(numbered.match(k).group(1)))
+    keys = list(dict.fromkeys(values[k] for k in names if values.get(k)))
+    if not keys:
+        raise CredentialError(f"Missing credential: {name} or {name}_1..n")
+    return keys

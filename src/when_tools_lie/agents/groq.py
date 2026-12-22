@@ -10,7 +10,14 @@ rate limits, structured outputs, errors) and one probe call:
 - 429 carries `retry-after` in seconds; x-ratelimit-remaining-requests is
   the daily request allowance (100 on the free tier) and
   x-ratelimit-remaining-tokens the per-minute token allowance.
-The API key is held only in memory and never appears in a response or error.
+The API keys are held only in memory and never appear in a response or error.
+
+Key pool (owner's decision, 22 Dec 2026): the adapter may hold several keys and
+uses them round robin. A 429 on one key cools that key for its retry-after and
+the same request goes to the next available key; only when every key is cooling
+does the adapter report rate_limited, with the shortest remaining cooldown.
+The same model and host serve every key, so rotation changes no condition.
+Each reply records the 1-based key index (never the key) and the hops taken.
 """
 import json
 import socket
@@ -18,6 +25,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 
 from .contracts import ModelRequest, ModelResponse
 from .schemas import SCHEMAS
@@ -51,17 +59,57 @@ def _limits(headers) -> dict:
 class GroqAdapter:
     name = "groq"
 
-    def __init__(self, api_key: str, model: str, *, timeout_s: float = 60.0,
+    def __init__(self, api_keys: str | list[str], model: str, *, timeout_s: float = 60.0,
                  options: dict | None = None, opener: Callable = urllib.request.urlopen,
-                 clock: Callable[[], float] = time.monotonic):
-        if not api_key or not model:
+                 clock: Callable[[], float] = time.monotonic,
+                 default_cooldown_s: float = 60.0):
+        keys = [api_keys] if isinstance(api_keys, str) else list(api_keys)
+        keys = list(dict.fromkeys(k for k in keys if k))
+        if not keys or not model:
             raise ValueError("An API key and a model are required")
-        self._key, self.model, self.timeout_s = api_key, model, timeout_s
+        self._keys, self.model, self.timeout_s = keys, model, timeout_s
         self.options = dict(options or {})
         self._open, self._clock = opener, clock
+        self._cooldown_default = default_cooldown_s
+        self._until = [0.0] * len(keys)          # cooling until, per key
+        self._remaining: list[int | None] = [None] * len(keys)  # daily allowance, per key
+        self._next = 0
 
-    def __repr__(self) -> str:  # never show the key
-        return f"GroqAdapter(model={self.model!r})"
+    def __repr__(self) -> str:  # never show a key
+        return f"GroqAdapter(model={self.model!r}, keys={len(self._keys)})"
+
+    def remaining_requests(self) -> int | None:
+        """Summed daily allowance once every key has reported one, else unknown."""
+        if any(r is None for r in self._remaining):
+            return None
+        return sum(self._remaining)
+
+    def complete(self, request: ModelRequest) -> ModelResponse:
+        hops = 0
+        n = len(self._keys)
+        for step in range(n):
+            i = (self._next + step) % n
+            if self._clock() < self._until[i]:
+                continue
+            resp = self._send(i, request)
+            limits = resp.extra or {}
+            if limits.get("remaining_requests") is not None:
+                self._remaining[i] = limits["remaining_requests"]
+            if resp.status == "rate_limited":
+                wait = resp.retry_after_s
+                self._until[i] = self._clock() + (self._cooldown_default if wait is None
+                                                  else max(1.0, wait))
+                hops += 1
+                continue
+            self._next = (i + 1) % n
+            return replace(resp, extra={**limits, "key_index": i + 1,
+                                        "rate_limited_hops": hops,
+                                        "remaining_requests": self.remaining_requests()})
+        wait = max(0.0, min(self._until) - self._clock())
+        return ModelResponse("rate_limited", latency_s=0.0, retry_after_s=wait,
+                             error="HTTP 429 on every key",
+                             extra={"rate_limited_hops": hops, "keys": n,
+                                    "remaining_requests": self.remaining_requests()})
 
     def body(self, request: ModelRequest) -> dict:
         body = {"model": self.model,
@@ -76,10 +124,10 @@ class GroqAdapter:
         body.update(self.options)
         return body
 
-    def complete(self, request: ModelRequest) -> ModelResponse:
+    def _send(self, i: int, request: ModelRequest) -> ModelResponse:
         req = urllib.request.Request(
             URL, data=json.dumps(self.body(request)).encode("utf-8"), method="POST",
-            headers={"Authorization": f"Bearer {self._key}", "Content-Type": "application/json",
+            headers={"Authorization": f"Bearer {self._keys[i]}", "Content-Type": "application/json",
                      "User-Agent": USER_AGENT})
         started = self._clock()
         try:

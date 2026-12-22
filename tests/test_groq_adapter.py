@@ -15,7 +15,7 @@ from when_tools_lie.agents.mock import MockAdapter, ok
 from when_tools_lie.agents.runner import read_log, run
 from when_tools_lie.agents.schemas import SCHEMAS
 
-SECRET = "gsk_test_secret_value"
+SECRET = "placeholder-credential-for-tests"
 REQUEST = ModelRequest((Message("system", "s"), Message("user", "u")), 1024, 0.0, 7,
                        "study1_prompted")
 
@@ -137,7 +137,7 @@ class GroqAdapterTests(unittest.TestCase):
 
 
 class KeyRotationTests(unittest.TestCase):
-    KEYS = ["gsk_key_one", "gsk_key_two", "gsk_key_three"]
+    KEYS = ["placeholder-one", "placeholder-two", "placeholder-three"]
 
     def pool(self, script, now):
         """script: per-call results in order; records which key each call used."""
@@ -171,7 +171,7 @@ class KeyRotationTests(unittest.TestCase):
         self.assertEqual(fourth.extra["key_index"], 2)
         self.assertEqual(used, [1, 2, 3, 1, 2])
         self.assertEqual(fourth.extra["remaining_requests"], 70 + 60 + 80)
-        self.assertNotIn("gsk_key", repr(adapter) + repr(fourth))
+        self.assertNotIn("placeholder-", repr(adapter) + repr(fourth))
 
     def test_every_key_limited_reports_the_shortest_wait(self):
         now = {"t": 0.0}

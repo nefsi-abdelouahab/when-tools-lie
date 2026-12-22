@@ -229,7 +229,7 @@ class PilotTests(unittest.TestCase):
 
     def test_credentials(self):
         root = Path(self.tmp.name)
-        secret = "sk-test-value-123"
+        secret = "placeholder-env-value"
         (root / ".env").write_text(f"OTHER=1\nbare-token-line\nGROQ_API_KEY={secret}\n",
                                    encoding="utf-8")
         self.assertEqual(parse_env_file(root / ".env"), {"OTHER": "1", "GROQ_API_KEY": secret})

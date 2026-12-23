@@ -174,6 +174,11 @@ class GroqAdapter:
         except (json.JSONDecodeError, UnicodeDecodeError):
             return ModelResponse("provider_error", latency_s=self._clock() - started,
                                  error="unreadable response body")
+        except OSError as err:
+            # A socket error after the connection opened (a reset while reading the
+            # body) is a bare OSError, not a URLError. It is a transport failure.
+            return ModelResponse("provider_error", latency_s=self._clock() - started,
+                                 error=type(err).__name__)
         latency = self._clock() - started
         choice = (data.get("choices") or [{}])[0]
         usage = data.get("usage") or {}

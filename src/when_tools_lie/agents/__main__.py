@@ -39,7 +39,9 @@ def main(argv: list[str]) -> int:
         if manifest.mode != "mock":
             print("mock-run needs a manifest in mock mode")
             return 2
-        print(json.dumps(run(manifest, MockAdapter(), argv[2]), indent=2))
+        # The mock never touches the network, so pacing and retry waits are skipped.
+        print(json.dumps(run(manifest, MockAdapter(model_id=manifest.model), argv[2],
+                             sleep=lambda s: None), indent=2))
     elif argv[0] == "live-run":
         if manifest.provider != "groq":
             print("live-run supports the groq provider only")

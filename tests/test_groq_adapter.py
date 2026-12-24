@@ -114,6 +114,12 @@ class GroqAdapterTests(unittest.TestCase):
         self.assertEqual(server.error, "HTTP 500: server_error")
         self.assertNotIn(SECRET, repr(self.adapter(None, [])))
 
+    def test_reset_while_reading_is_a_retryable_transport_failure(self):
+        from when_tools_lie.agents.runner import is_transport_failure
+        resp = self.adapter(ConnectionResetError(10054, "reset"), []).complete(REQUEST)
+        self.assertEqual((resp.status, resp.error), ("provider_error", "ConnectionResetError"))
+        self.assertTrue(is_transport_failure(resp))
+
     def test_schema_failure_is_an_invalid_response(self):
         err = http_error(400, headers(), {"error": {
             "type": "invalid_request_error", "code": "json_validate_failed",

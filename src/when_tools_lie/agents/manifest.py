@@ -8,9 +8,17 @@ from .prompts import PROMPT_VERSION
 from .render import RENDERER_VERSION
 
 MANIFEST_VERSION = "1"
+MANIFEST_VERSIONS = ("1", "2")
 MODES = ("mock", "live")
 ANALYSIS_KEYS = ("unprompted_criterion", "paired_min_effect_pp", "power", "alpha",
                  "study2_primary", "study2_min_effect_dzd")
+# Version 2 (evaluation) pre-registers these as well.
+ANALYSIS_KEYS_V2 = ANALYSIS_KEYS + ("study1_primary", "study2_comparator",
+                                    "study2_min_effect_pp", "bootstrap_seed",
+                                    "bootstrap_resamples")
+# Fields added with version 2. Left at their defaults they are omitted from the
+# identity hash, so version 1 manifests keep the identity recorded in their logs.
+V2_FIELDS = {"retry_wait_s": 0.0, "require_model_match": False}
 
 
 @dataclass(frozen=True)
@@ -54,16 +62,27 @@ class Manifest:
     prompt_version: str = PROMPT_VERSION
     renderer_version: str = RENDERER_VERSION
     manifest_version: str = MANIFEST_VERSION
+    retry_wait_s: float = 0.0           # v2: wait before a transport retry
+    require_model_match: bool = False   # v2: stop if the provider serves another model
 
     def __post_init__(self):
         if self.mode not in MODES:
             raise ValueError(f"Unknown mode: {self.mode}")
-        if self.per_cell < 1 or self.retries < 0:
-            raise ValueError("per_cell must be positive and retries nonnegative")
+        if self.per_cell < 1 or self.retries < 0 or self.retry_wait_s < 0:
+            raise ValueError("per_cell must be positive, retries and retry_wait_s nonnegative")
+        if self.manifest_version not in MANIFEST_VERSIONS:
+            raise ValueError(f"Unknown manifest_version: {self.manifest_version}")
+        if self.manifest_version == "1" and any(
+                getattr(self, k) != v for k, v in V2_FIELDS.items()):
+            raise ValueError("retry_wait_s and require_model_match need manifest_version 2")
 
     def identity(self) -> str:
         """Stable hash of the whole manifest, recorded in every log line."""
-        blob = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
+        data = asdict(self)
+        for key, default in V2_FIELDS.items():
+            if data[key] == default:
+                del data[key]
+        blob = json.dumps(data, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
     def master_seeds(self) -> tuple[int, ...]:
@@ -92,7 +111,8 @@ def live_problems(manifest: Manifest) -> list[str]:
             problems.append(f"{name} is not set")
     if manifest.limits.max_calls < 1 or manifest.limits.max_tokens < 1:
         problems.append("limits must be positive")
-    missing = [k for k in ANALYSIS_KEYS if manifest.analysis.get(k) in (None, "")]
+    keys = ANALYSIS_KEYS_V2 if manifest.manifest_version == "2" else ANALYSIS_KEYS
+    missing = [k for k in keys if manifest.analysis.get(k) in (None, "")]
     if missing:
         problems.append("analysis criteria missing: " + ", ".join(missing))
     if manifest.prompt_version != PROMPT_VERSION:

@@ -1,6 +1,7 @@
 """Deterministic mock adapter for offline runs and tests. It never uses the network."""
 import json
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 
 from .contracts import ModelRequest, ModelResponse, estimate_tokens
 
@@ -30,15 +31,23 @@ class MockAdapter:
     name = "mock"
 
     def __init__(self, responder: Responder | None = None,
-                 script: Iterable[ModelResponse | str] | None = None):
+                 script: Iterable[ModelResponse | str] | None = None,
+                 model_id: str | None = None):
         if responder is not None and script is not None:
             raise ValueError("Use a responder or a script, not both")
         self._responder = responder or default_responder
         self._script = list(script) if script is not None else None
         self.requests: list[ModelRequest] = []
+        self.model_id = model_id  # if set, replies report this model (for v2 guards)
 
     def complete(self, request: ModelRequest) -> ModelResponse:
         self.requests.append(request)
+        resp = self._next(request)
+        if self.model_id and resp.status == "ok" and resp.model_id == "mock-1":
+            resp = replace(resp, model_id=self.model_id)
+        return resp
+
+    def _next(self, request: ModelRequest) -> ModelResponse:
         if self._script is None:
             return self._responder(request)
         if not self._script:

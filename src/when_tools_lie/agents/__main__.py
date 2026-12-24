@@ -5,6 +5,9 @@
     python -m when_tools_lie.agents replay experiments/pilot/manifest.json runs/mock.jsonl
     python -m when_tools_lie.agents analyze experiments/pilot/manifest.json runs/pilot-1.jsonl
     python -m when_tools_lie.agents live-run experiments/pilot/manifest.json runs/pilot-1.jsonl
+    python -m when_tools_lie.agents compare MANIFEST LOG [MANIFEST LOG ...]
+
+compare analyses version 3 runs of one seed group against their control.
 
 live-run refuses unless the manifest is in live mode, complete and approved
 by the owner, and at least one Groq key (GROQ_API_KEY, GROQ_API_KEY_1..n) is
@@ -16,7 +19,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from .analysis import report
+from .analysis import report, robustness_report
 from .credentials import load_credential_pool
 from .groq import GroqAdapter
 from .manifest import load_manifest
@@ -29,9 +32,18 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[0] not in ("preview", "mock-run", "replay", "live-run",
-                                          "analyze"):
+                                          "analyze", "compare"):
         print(__doc__)
         return 2
+    if argv[0] == "compare":
+        pairs = argv[1:]
+        if len(pairs) < 4 or len(pairs) % 2:
+            print("compare needs at least two MANIFEST LOG pairs")
+            return 2
+        runs = {pairs[i]: (load_manifest(pairs[i]), Path(pairs[i + 1]))
+                for i in range(0, len(pairs), 2)}
+        print(json.dumps(robustness_report(runs), indent=2, default=str))
+        return 0
     manifest = load_manifest(argv[1])
     if argv[0] == "preview":
         print(json.dumps(preview(manifest), indent=2))

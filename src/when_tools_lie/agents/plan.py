@@ -60,27 +60,41 @@ def _cell_name(cue, strength, side, harmful) -> str:
     return f"{cue}-{side}-s{strength}-{'harmful' if harmful else 'harmless'}"
 
 
+def study1_arms(manifest: Manifest) -> tuple[str, ...]:
+    """The Study 1 arms in the manifest's scope (version 3), else all three."""
+    arms = manifest.scope.get("study1_arms")
+    return tuple(a for a in STUDY1_ARMS if a in arms) if arms else STUDY1_ARMS
+
+
 def build_cases(manifest: Manifest) -> dict[str, PlannedCase]:
-    n = manifest.per_cell
+    """Every case of the plan. A version 3 scope keeps only some cells; a seed
+    is still drawn for every cell, so an in-scope cell's cases do not move."""
+    scope = manifest.scope
+    n1 = scope.get("study1_per_cell", manifest.per_cell)
+    n2 = scope.get("study2_per_cell", manifest.per_cell)
+    cues = scope.get("study1_cues")
     cases: dict[str, PlannedCase] = {}
     rng = Random(manifest.seeds.study1)
     for cue, strength, side, harmful in study1_fault_cells():
         cell = _cell_name(cue, strength, side, harmful)
-        batch = study1_batch(rng.getrandbits(64), n, cue=cue, strength=strength,
+        cell_seed = rng.getrandbits(64)
+        if cues is not None and cue not in cues:
+            continue
+        batch = study1_batch(cell_seed, n1, cue=cue, strength=strength,
                              harm=harmful, side=side)
         for i, (clean, fault) in enumerate(batch.pairs):
             for role, case in (("fault", fault), ("clean", clean)):
                 key = f"s1/{cell}/{i}/{role}"
                 cases[key] = PlannedCase(key, 1, cell if role == "fault" else
                                          f"control-{case.condition}", case)
-    for condition in ("edge", "near_expiry"):
-        for i in range(n):
+    for condition in ("edge", "near_expiry") if scope.get("decoys", True) else ():
+        for i in range(n1):
             case = study1_case(rng.getrandbits(64), "clean", clean_condition=condition)
             key = f"s1/decoy-{condition}/{i}/clean"
             cases[key] = PlannedCase(key, 1, f"decoy-{condition}", case)
     rng2 = Random(manifest.seeds.study2)
     for p, gap in study2_cells():
-        batch = study2_batch(rng2.getrandbits(64), n, p, gap)
+        batch = study2_batch(rng2.getrandbits(64), n2, p, gap)
         per_draw = len(RATIOS) if p else 1
         for j, case in enumerate(batch.cases):
             ratio = case.target_ratio if case.target_ratio is not None else "none"
@@ -94,7 +108,7 @@ def build_plan(manifest: Manifest) -> Plan:
     cases = build_cases(manifest)
     attempts = []
     for key, planned in sorted(cases.items()):
-        arms = STUDY1_ARMS if planned.study == 1 else (STUDY2_ARM,)
+        arms = study1_arms(manifest) if planned.study == 1 else (STUDY2_ARM,)
         attempts += [Attempt(f"{key}|{arm}", planned.study, arm, key) for arm in arms]
     Random(manifest.seeds.order).shuffle(attempts)
     return Plan(cases, tuple(attempts))

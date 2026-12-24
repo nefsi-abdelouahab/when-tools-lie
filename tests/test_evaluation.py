@@ -61,8 +61,11 @@ class ManifestVersionTests(unittest.TestCase):
             self.assertEqual(getattr(e, field), getattr(pilot, field), field)
         self.assertEqual((e.manifest_version, e.per_cell, e.retries, e.retry_wait_s,
                           e.require_model_match), ("2", 7, 3, 30.0, True))
-        self.assertFalse(e.approved)
-        check_seeds_unreserved(e, ROOT / "experiments" / "reserved-seeds.json")
+        # Approved by the owner for its live run (task 4.1); its seeds are reserved to it.
+        self.assertEqual((e.mode, e.approved), ("live", True))
+        self.assertEqual(live_problems(e), [])
+        reserved = json.loads((ROOT / "experiments" / "reserved-seeds.json").read_text("utf-8"))
+        self.assertEqual(reserved["eval-1"], [8101, 8102, 8103])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "reserved.json"
             path.write_text(json.dumps({"pilot-1": [8101]}), encoding="utf-8")

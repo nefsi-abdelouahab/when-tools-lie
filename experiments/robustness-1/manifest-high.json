@@ -1,6 +1,6 @@
 {
   "name": "robustness-1-high",
-  "mode": "mock",
+  "mode": "live",
   "provider": "groq",
   "model": "openai/gpt-oss-120b",
   "seeds": {
@@ -41,8 +41,8 @@
     "bootstrap_seed": 20261225,
     "bootstrap_resamples": 2000
   },
-  "free_tier_confirmed": false,
-  "approved": false,
+  "free_tier_confirmed": true,
+  "approved": true,
   "prompt_version": "1",
   "renderer_version": "1",
   "manifest_version": "3",

@@ -8,7 +8,7 @@
 - [x] 2.2 Tests: earlier identities and plans unchanged, scope selection, seed group checks, cross-run comparison and Holm; then a full mock run of each manifest.
 
 ## 3. Live run after separate approval
-- [ ] 3.1 Obtain the owner's approval of the three manifests, then reserve the group's seeds and switch them to live mode.
+- [x] 3.1 Obtain the owner's approval of the three manifests, then reserve the group's seeds and switch them to live mode.
 - [ ] 3.2 Smoke-test each setting with 2–3 calls: token use at high effort and whether Qwen reasons.
 - [ ] 3.3 Run the three settings live, M1 then M2 with M3 alongside, keeping every attempt and failure.
 

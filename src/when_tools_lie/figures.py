@@ -1,6 +1,6 @@
 """Figures and worked examples for the report, rebuilt offline from the logs.
 
-    python -m when_tools_lie.figures            # writes docs/figures/*.pdf and *.png
+    python -m when_tools_lie.figures            # writes docs/figures/*.pdf, *.png and summary.gif
 
 The data functions below need only the standard library and return exactly
 what is plotted, so tests and notebooks can check it. matplotlib is imported
@@ -240,6 +240,116 @@ def plot_robustness(data: dict, path_stem: Path):
     _save(fig, path_stem)
 
 
+def _ease(t: float) -> float:
+    t = min(max(t, 0.0), 1.0)
+    return 1 - (1 - t) ** 3
+
+
+def build_gif(bars: dict, verification: dict, qwen: dict, path: Path, fps: int = 10):
+    """A short looping summary for a social post, drawn from the same data as the figures:
+    a title card, the asked-versus-not-asked contrast, the flat verification curve, an end card."""
+    plt = _pyplot()
+    from matplotlib.animation import FuncAnimation, PillowWriter
+
+    settings = [("low", "gpt-oss-120b, low effort", BLUE), ("high", "gpt-oss-120b, high effort", ORANGE),
+                ("qwen", "qwen3.8-27b, high effort", AQUA)]
+    groups = [("prompted_detected", "Asked to look for faults:\nfaulty quotes flagged"),
+              ("unprompted_avoided", "Not asked:\nharmful faults avoided")]
+    ratios = sorted(verification)
+    scenes = [("title", 2.5), ("bars", 6.0), ("curve", 7.0), ("end", 3.0)]
+    starts, total = [], 0
+    for _, seconds in scenes:
+        starts.append(total)
+        total += int(seconds * fps)
+
+    fig = plt.figure(figsize=(8, 4.5), dpi=120)
+
+    def heading(title, subtitle=""):
+        fig.text(0.04, 0.92, title, fontsize=15, color=INK, weight="bold", va="top")
+        if subtitle:
+            fig.text(0.04, 0.84, subtitle, fontsize=10, color=MUTED, va="top")
+
+    def card(lines, footer):
+        for i, (text, size, color, weight) in enumerate(lines):
+            fig.text(0.5, 0.66 - i * 0.13, text, fontsize=size, color=color, weight=weight,
+                     ha="center", va="center")
+        fig.text(0.5, 0.12, footer, fontsize=10, color=MUTED, ha="center")
+
+    def draw(frame):
+        fig.clf()
+        scene = max(i for i, s in enumerate(starts) if frame >= s)
+        local = (frame - starts[scene]) / fps
+        name = scenes[scene][0]
+        if name == "title":
+            card([("Able to Check, Not Inclined To", 20, INK, "bold"),
+                  ("Do AI agents check a tool's answer before acting on it?", 12, MUTED, "normal"),
+                  ("A pre-registered experiment on synthetic flight quotes", 11, MUTED, "normal")],
+                 "Nefsi Abdelouahab · github.com/nefsi-abdelouahab/when-tools-lie")
+        elif name == "bars":
+            heading("Able to check...", "Arithmetic faults a simple rule always catches. Same cases for every setting.")
+            ax = fig.add_axes((0.09, 0.2, 0.86, 0.56))
+            grow = _ease(local / 1.8)
+            width = 0.26
+            for i, (tag, label, color) in enumerate(settings):
+                for g, (measure, _) in enumerate(groups):
+                    p = bars[tag][measure]
+                    x = g + (i - 1) * (width + 0.02)
+                    ax.bar(x, p["rate"] * grow, width, color=color, edgecolor="white",
+                           label=label if g == 0 else None, zorder=2)
+                    if grow > 0.98:
+                        ax.annotate(f"{p['k']}/{p['n']}", (x, p["rate"] + 0.02), ha="center",
+                                    fontsize=9, color=INK)
+            ax.set_xticks([0, 1], [g[1] for g in groups])
+            ax.set_ylim(0, 1.12)
+            ax.set_yticks([0, 0.5, 1])
+            ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+            ax.legend(loc="upper right", fontsize=8.5)
+            if local > 2.5:
+                fig.text(0.04, 0.06, "...not inclined to. High effort lifted detection when asked to 100 %; "
+                         "unprompted, it stayed at 2 of 24.", fontsize=10, color=INK)
+        elif name == "curve":
+            heading("Paying to check", "A second lookup costs a fee. Checking pays off only when the "
+                    "expected loss exceeds it.")
+            ax = fig.add_axes((0.11, 0.22, 0.85, 0.56))
+            lo, hi = ratios[0] * 0.8, ratios[-1] * 1.25
+            ax.step([lo, 1, 1, hi], [0, 0, 1, 1], where="post", color=REFERENCE, linestyle="--",
+                    linewidth=1.8, label="Optimal: never below 1, always above")
+            shown = min(len(ratios), int(local / 0.45))
+            for data, color, marker, label in (
+                    (verification, BLUE, "o", "gpt-oss-120b, low effort"),
+                    (qwen, AQUA, "^", "qwen3.8-27b, high effort")):
+                xs = ratios[:shown]
+                if xs:
+                    ax.plot(xs, [data[r]["model"]["rate"] for r in xs], color=color,
+                            marker=marker, markersize=7, linewidth=2.2, label=label,
+                            markeredgecolor="white", zorder=3)
+            ax.set_xscale("log")
+            ax.set_xticks(ratios, [f"{r:g}" for r in ratios])
+            ax.minorticks_off()
+            ax.set_xlim(lo, hi)
+            ax.set_ylim(-0.04, 1.04)
+            ax.set_yticks([0, 0.5, 1])
+            ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+            ax.set_xlabel("Expected loss ÷ fee")
+            ax.set_ylabel("Tasks verified")
+            ax.legend(loc="upper left", fontsize=8.5)
+            if local > 0.45 * len(ratios) + 0.5:
+                fig.text(0.04, 0.04, "Both models verified at about the same rate whatever the fee.",
+                         fontsize=10, color=INK)
+        else:
+            card([("Detecting an error and choosing to look for one\nare different abilities.",
+                   15, INK, "bold"),
+                  ("", 11, MUTED, "normal"),
+                  ("Report, code and notebooks:", 11, MUTED, "normal"),
+                  ("github.com/nefsi-abdelouahab/when-tools-lie", 12, BLUE, "bold")],
+                 "Synthetic tasks · two open-weight models · Groq free tier")
+
+    animation = FuncAnimation(fig, draw, frames=total)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    animation.save(path, writer=PillowWriter(fps=fps))
+    plt.close(fig)
+
+
 def _save(fig, path_stem: Path):
     path_stem.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path_stem.with_suffix(".pdf"), metadata={"CreationDate": None, "ModDate": None})
@@ -260,6 +370,7 @@ def build_all(root: Path = ROOT, out: Path = FIGURES) -> dict:
     plot_detection(detection, out / "fig1-detection-by-strength")
     plot_verification(verification, qwen, out / "fig2-verification-by-ratio")
     plot_robustness(bars, out / "fig3-robustness")
+    build_gif(bars, verification, qwen, out / "summary.gif")
     return {"detection": detection, "verification": verification, "qwen_verification": qwen,
             "robustness": bars, "examples": select_examples(m, records)}
 

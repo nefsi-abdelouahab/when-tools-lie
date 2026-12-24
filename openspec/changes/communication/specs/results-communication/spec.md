@@ -25,6 +25,13 @@ The worked examples SHALL be selected by the rule recorded in the design, not by
 - **WHEN** the selection runs twice on the same log
 - **THEN** it returns the same harmless-fault case and the same ranking-reversal case
 
+### Requirement: Notebooks and LaTeX report
+The notebooks SHALL use the same analysis and figure functions as the figure command, and SHALL be saved executed. The LaTeX report SHALL build with `latexmk -pdf` from the committed figures. Every number in it SHALL come from the three experiment reports. It SHALL cite both related papers.
+
+#### Scenario: Report build
+- **WHEN** `latexmk -pdf report.tex` runs in `docs/report/`
+- **THEN** it builds without undefined references, and the figures it includes exist in `docs/figures/`
+
 ### Requirement: Publication gate
 The LinkedIn draft SHALL NOT be committed or published by an agent. It SHALL be shown to the owner, who decides whether and where to publish.
 

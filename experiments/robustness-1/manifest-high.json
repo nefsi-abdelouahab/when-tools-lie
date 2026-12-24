@@ -10,12 +10,12 @@
   },
   "limits": {
     "max_calls": 634,
-    "max_tokens": 8242325
+    "max_tokens": 9984065
   },
   "settings": {
     "temperature": 0.0,
     "seed": 20261222,
-    "max_output_tokens": 6000
+    "max_output_tokens": 7300
   },
   "per_cell": 8,
   "retries": 3,
@@ -39,7 +39,9 @@
     "alpha": 0.05,
     "control": "robustness-1-low",
     "bootstrap_seed": 20261225,
-    "bootstrap_resamples": 2000
+    "bootstrap_resamples": 2000,
+    "study2_invalid_rule": "if more than 15% of a setting's Study 2 attempts are invalid, the Study 2 comparisons involving that setting are reported as unreliable and not interpreted",
+    "study2_invalid_max": 0.15
   },
   "free_tier_confirmed": true,
   "approved": true,

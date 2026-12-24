@@ -8,7 +8,7 @@ Evaluation 1 (experiments/eval-1/report.md) found two clear weaknesses in `opena
   - M3: `qwen/qwen3.8-27b`, effort high.
 - Limit its scope to the two findings: Study 1 arithmetic faults only, in the `unprompted` and `direct` arms, and Study 2 at every fee ratio.
 - Add manifest version 3. It gives each manifest a scope (cues, arms and a case count per study) and a seed group, so the three settings share one set of fresh seeds. Earlier manifests keep their plans and identities.
-- Raise the output cap to 6,000 tokens for all three settings, because at high effort reasoning tokens count toward it. Lower the pacing to 2.5 s, because a 14-key pool allows it.
+- Raise the output cap to 7,300 tokens for all three settings, because at high effort reasoning tokens count toward it. Lower the pacing to 2.5 s, because a 14-key pool allows it.
 - Add an offline comparison across runs, paired by case, for the comparisons pre-registered here.
 - Run live only after a separate owner approval of the three manifests. Report the results.
 

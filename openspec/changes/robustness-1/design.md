@@ -16,7 +16,8 @@ Evaluation 1 used `openai/gpt-oss-120b` at `reasoning_effort` low on the Groq fr
   - Study 1: `study1_cues` [arithmetic], `study1_arms` [unprompted, direct], `study1_per_cell` 8, no decoys. That is 3 strengths × harmful/harmless × 8 pairs, giving 48 faulty and 48 clean cases, 24 of them harmful faulty.
   - Study 2: `study2_per_cell` 3, giving 6 draws per faulty cell × 6 ratios = 108 ratio tasks (18 draws) plus 6 no-fault tasks.
   - The plan still draws a seed for every cell, so a cell's cases do not depend on which other cells are in scope.
-- **Same cap for all settings.** `max_output_tokens` is 6,000, so the control and the treatments differ only in model and effort. At low effort no eval-1 reply came near 1,024 tokens, so the higher cap does not change M1. 6,000 plus the prompt stays under the 8,000 tokens a minute per key.
+- **Same cap for all settings.** `max_output_tokens` is 7,300, so the control and the treatments differ only in model and effort. At low effort no eval-1 reply came near 1,024 tokens, so the higher cap does not change M1. The approved design used 6,000; the smoke test (24 Dec 2026) showed gpt-oss-120b at high effort using 5,579 tokens on one Study 2 reply and running out on two others. The owner then approved 7,300, the most that fits with the prompt under 8,000 tokens a minute per key.
+- **Invalid-response rule (owner decision, 24 Dec 2026).** If more than 15 % of a setting's Study 2 attempts are invalid, the Study 2 comparisons involving that setting are reported as unreliable and not interpreted. The invalid rate is itself reported for every setting.
 - **Pacing.** `min_interval_s` is 2.5. Each key's per-minute limits still hold, because 14 keys share the calls.
 - **Primary comparisons, each for M2 − M1 and M3 − M1.**
   - S1: correct choice on harmful arithmetic faults in the `unprompted` arm. It is paired by case and resampled over clean/fault pair units.

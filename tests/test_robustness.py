@@ -48,6 +48,8 @@ class ManifestV3Tests(unittest.TestCase):
         self.assertEqual((high.model, high.provider_options["reasoning_effort"]),
                          (low.model, "high"))
         self.assertEqual(qwen.model, "qwen/qwen3.8-27b")
+        self.assertEqual((low.settings.max_output_tokens, low.analysis["study2_invalid_max"]),
+                         (7300, 0.15))
 
     def test_live_gating_lists_missing_pre_registration(self):
         m = replace(manifest("low"), mode="live", approved=True, free_tier_confirmed=True)

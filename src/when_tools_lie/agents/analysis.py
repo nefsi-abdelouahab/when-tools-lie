@@ -600,11 +600,24 @@ def robustness_report(runs: dict[str, tuple[Manifest, Path]]) -> dict:
     tests = {f"{name}:{measure}": result for name, cmp in comparisons.items()
              for measure, result in cmp.items()}
     decisions = holm({k: v.get("p_two_sided") for k, v in tests.items()}, alpha)
+    # Pre-registered (24 Dec 2026): a setting whose Study 2 attempts are more than
+    # `study2_invalid_max` invalid makes its Study 2 comparisons unreliable.
+    limit = a.get("study2_invalid_max")
+    invalid = {}
+    for name, (_, _, rows) in loaded.items():
+        s2 = [r for r in rows if r["study"] == 2]
+        invalid[name] = (sum(1 for r in s2 if r["status"] != "valid") / len(s2)) if s2 else None
+    for name, cmp in comparisons.items():
+        share = max(x for x in (invalid[name], invalid[control_name]) if x is not None) \
+            if invalid[name] is not None or invalid[control_name] is not None else None
+        cmp["s2_fee_sensitivity"]["study2_invalid_share"] = share
+        cmp["s2_fee_sensitivity"]["unreliable"] = bool(limit is not None and share is not None
+                                                       and share > limit)
     for key, result in tests.items():
         reject = decisions[key]
         result["holm_reject"] = reject
         result["smallest_effect"] = delta
-        result["criterion_met"] = (None if reject is None else
+        result["criterion_met"] = (None if reject is None or result.get("unreliable") else
                                    bool(reject and abs(result["estimate"]) >= delta))
     return {"control": control_name,
             "runs": {name: {"manifest_id": m.identity(), "coverage": coverage(m, rec),

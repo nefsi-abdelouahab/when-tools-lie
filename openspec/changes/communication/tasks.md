@@ -6,8 +6,8 @@
 ## 2. Notebooks, report and licence
 - [x] 2.1 Relicense under Apache 2.0 with a NOTICE file.
 - [x] 2.2 Write and execute notebooks 01–04.
-- [ ] 2.3 Write the LaTeX report with the related work and build its PDF.
-- [ ] 2.4 Update the README, roadmap stage 4 and AGENTS.md; validate OpenSpec.
+- [x] 2.3 Write the LaTeX report with the related work and build its PDF.
+- [x] 2.4 Update the README, roadmap stage 4 and AGENTS.md; validate OpenSpec.
 
 ## 3. Draft and publication
 - [ ] 3.1 Write the LinkedIn draft outside the repository and show it to the owner.

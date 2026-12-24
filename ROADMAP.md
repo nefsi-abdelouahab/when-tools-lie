@@ -7,7 +7,7 @@
 - [x] Add the README, license and instructions for contributors.
 - [x] Revise the design into two studies, detection and verification policy, because uncued faults made the original comparison determined in advance.
 
-**Current stopping point.** The model pilot has run (22 Dec 2026, `openai/gpt-oss-120b` on Groq) and is reported in [experiments/pilot/report.md](experiments/pilot/report.md). The owner chose agreement with the optimal verification decision as the Study 2 primary outcome for evaluation, because mean regret proved too heavy-tailed to size.
+**Current stopping point.** The model pilot has run (22 Dec 2026, `openai/gpt-oss-120b` on Groq) and is reported in [experiments/pilot/report.md](experiments/pilot/report.md). The owner chose agreement with the optimal verification decision as the Study 2 primary outcome for evaluation, because mean regret proved too heavy-tailed to size. Evaluation 1 has run (22–24 Dec 2026, 1,316 attempts, 1,289 valid) and is reported in [experiments/eval-1/report.md](experiments/eval-1/report.md). None of its pre-registered criteria was met.
 
 ## 1 — Offline simulation
 
@@ -37,9 +37,9 @@ Exit when every attempt is accounted for and decisions can be rescored offline.
 
 ## 3 — Evaluation
 
-- [ ] Freeze the protocol and reserve fresh evaluation seeds.
-- [ ] Study 1: estimate detection and false alarms by cue type, strength and harm, the caution rate on stale quotes and the effect of the fault prompt, with paired estimates and uncertainty intervals.
-- [ ] Study 2: compare the agent's verification decisions with the scripted policies by loss-to-fee ratio. The primary outcome is agreement with the optimal decision; total cost and regret are secondary.
+- [x] Freeze the protocol and reserve fresh evaluation seeds (`eval-1`, seeds 8101–8103).
+- [x] Study 1: estimate detection and false alarms by cue type, strength and harm, the caution rate on stale quotes and the effect of the fault prompt, with paired estimates and uncertainty intervals. Prompted detection 50 % (direct) and 58 % (reflection), no false alarms; reflection − direct +7.9 pp (0.0 to +15.1), below the 10-point effect. Unprompted: 1/21 harmful arithmetic faults avoided.
+- [x] Study 2: compare the agent's verification decisions with the scripted policies by loss-to-fee ratio. The primary outcome is agreement with the optimal decision; total cost and regret are secondary. Agreement 56 %, +2.9 pp over never verifying (−3.6 to +9.5); the verify rate stays between 36 % and 56 % at every ratio.
 - [ ] Repeat Study 2 with an unreliable second source and shared errors.
 
 ## 4 — Communication

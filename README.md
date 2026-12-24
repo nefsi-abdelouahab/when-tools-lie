@@ -2,7 +2,7 @@
 
 Can an AI agent notice a plausible error in a tool response before acting on it?
 
-**Model pilot complete.** The synthetic generators, scripted controls and a live pilot with `openai/gpt-oss-120b` have run; see the [pilot report](experiments/pilot/report.md). The pilot checks feasibility; evaluation results are still pending.
+**Evaluation 1 complete.** The synthetic generators, scripted controls, a live pilot and a sized evaluation with `openai/gpt-oss-120b` have run; see the [pilot report](experiments/pilot/report.md) and the [evaluation report](experiments/eval-1/report.md). Asked about faults, the model caught about half of them with no false alarms; unprompted, it rarely avoided a harmful fault; and its decision to pay for verification barely responded to the fee.
 
 [Study design](docs/PROJECT.md) · [شرح المشروع بالعربية](docs/PROJECT.ar.md) · [Roadmap](ROADMAP.md) · [Agent instructions](AGENTS.md)
 

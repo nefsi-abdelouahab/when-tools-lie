@@ -13,9 +13,9 @@
 
 ## 4. Live evaluation after separate approval
 - [x] 4.1 Obtain the owner's approval of the eval-1 manifest, then reserve its seeds and switch it to live mode.
-- [ ] 4.2 Run eval-1 live, resuming daily until no attempts remain, and keep every attempt and failure.
-- [ ] 4.3 Review coverage and response quality, then rescore every saved record offline.
+- [x] 4.2 Run eval-1 live, resuming daily until no attempts remain, and keep every attempt and failure.
+- [x] 4.3 Review coverage and response quality, then rescore every saved record offline.
 
 ## 5. Report and documentation
-- [ ] 5.1 Write `experiments/eval-1/report.md` from `analyze`: coverage, quality, results, the pre-registered comparisons and limitations.
-- [ ] 5.2 Update the roadmap's stage 3, both protocols, the README and AGENTS.md with verified results only, and validate OpenSpec.
+- [x] 5.1 Write `experiments/eval-1/report.md` from `analyze`: coverage, quality, results, the pre-registered comparisons and limitations.
+- [x] 5.2 Update the roadmap's stage 3, both protocols, the README and AGENTS.md with verified results only, and validate OpenSpec.

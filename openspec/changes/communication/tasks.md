@@ -10,5 +10,5 @@
 - [x] 2.4 Update the README, roadmap stage 4 and AGENTS.md; validate OpenSpec.
 
 ## 3. Draft and publication
-- [ ] 3.1 Write the LinkedIn draft outside the repository and show it to the owner.
+- [x] 3.1 Write the LinkedIn draft outside the repository and show it to the owner.
 - [ ] 3.2 The owner reviews the draft and decides on publication.

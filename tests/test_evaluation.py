@@ -41,7 +41,7 @@ class ManifestVersionTests(unittest.TestCase):
             Manifest("x", "mock", "groq", MODEL, Seeds(1, 2, 3), Limits(1, 1), retry_wait_s=5)
         with self.assertRaises(ValueError):
             Manifest("x", "mock", "groq", MODEL, Seeds(1, 2, 3), Limits(1, 1),
-                     manifest_version="3")
+                     manifest_version="9")
 
     def test_v2_live_check_names_missing_criteria(self):
         m = v2(mode="live", approved=True, free_tier_confirmed=True,

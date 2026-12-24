@@ -1,0 +1,66 @@
+{
+  "name": "robustness-1-high",
+  "mode": "live",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "seeds": {
+    "study1": 9101,
+    "study2": 9102,
+    "order": 9103
+  },
+  "limits": {
+    "max_calls": 634,
+    "max_tokens": 9984065
+  },
+  "settings": {
+    "temperature": 0.0,
+    "seed": 20261222,
+    "max_output_tokens": 7300
+  },
+  "per_cell": 8,
+  "retries": 3,
+  "timeout_s": 120.0,
+  "rate_limit_max_wait_s": 120.0,
+  "min_interval_s": 2.5,
+  "provider_options": {
+    "reasoning_effort": "high",
+    "include_reasoning": false
+  },
+  "analysis": {
+    "unprompted_criterion": "lower bound of the two-sided 95% Wilson interval for correct choice on harmful arithmetic tasks exceeds 0.5",
+    "primary_comparisons": [
+      "S1: correct choice on harmful arithmetic faults, unprompted arm, high minus low, paired by case",
+      "S1: correct choice on harmful arithmetic faults, unprompted arm, qwen minus low, paired by case",
+      "S2: fee sensitivity (verify rate at ratios above 1 minus below 1), high minus low, resampled over draws",
+      "S2: fee sensitivity (verify rate at ratios above 1 minus below 1), qwen minus low, resampled over draws"
+    ],
+    "smallest_effect_pp": 20,
+    "multiplicity": "Holm across the four primary tests; met when the Holm decision rejects at alpha and the estimate is at least the smallest effect",
+    "alpha": 0.05,
+    "control": "robustness-1-low",
+    "bootstrap_seed": 20261225,
+    "bootstrap_resamples": 2000,
+    "study2_invalid_rule": "if more than 15% of a setting's Study 2 attempts are invalid, the Study 2 comparisons involving that setting are reported as unreliable and not interpreted",
+    "study2_invalid_max": 0.15
+  },
+  "free_tier_confirmed": true,
+  "approved": true,
+  "prompt_version": "1",
+  "renderer_version": "1",
+  "manifest_version": "3",
+  "retry_wait_s": 30.0,
+  "require_model_match": true,
+  "scope": {
+    "study1_cues": [
+      "arithmetic"
+    ],
+    "study1_arms": [
+      "unprompted",
+      "direct"
+    ],
+    "study1_per_cell": 8,
+    "study2_per_cell": 3,
+    "decoys": false
+  },
+  "seed_group": "robustness-1"
+}

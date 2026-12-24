@@ -8,7 +8,7 @@ from .prompts import PROMPT_VERSION
 from .render import RENDERER_VERSION
 
 MANIFEST_VERSION = "1"
-MANIFEST_VERSIONS = ("1", "2")
+MANIFEST_VERSIONS = ("1", "2", "3")
 MODES = ("mock", "live")
 ANALYSIS_KEYS = ("unprompted_criterion", "paired_min_effect_pp", "power", "alpha",
                  "study2_primary", "study2_min_effect_dzd")
@@ -19,6 +19,14 @@ ANALYSIS_KEYS_V2 = ANALYSIS_KEYS + ("study1_primary", "study2_comparator",
 # Fields added with version 2. Left at their defaults they are omitted from the
 # identity hash, so version 1 manifests keep the identity recorded in their logs.
 V2_FIELDS = {"retry_wait_s": 0.0, "require_model_match": False}
+# Version 3 (robustness checks) pre-registers cross-run comparisons against a
+# control manifest of the same seed group.
+ANALYSIS_KEYS_V3 = ("unprompted_criterion", "primary_comparisons", "smallest_effect_pp",
+                    "multiplicity", "alpha", "control", "bootstrap_seed",
+                    "bootstrap_resamples")
+# Fields added with version 3, omitted from the identity hash at their defaults.
+V3_FIELDS = {"scope": {}, "seed_group": ""}
+SCOPE_KEYS = ("study1_cues", "study1_arms", "study1_per_cell", "study2_per_cell", "decoys")
 
 
 @dataclass(frozen=True)
@@ -64,6 +72,8 @@ class Manifest:
     manifest_version: str = MANIFEST_VERSION
     retry_wait_s: float = 0.0           # v2: wait before a transport retry
     require_model_match: bool = False   # v2: stop if the provider serves another model
+    scope: dict = field(default_factory=dict)  # v3: cues, arms and case counts in the plan
+    seed_group: str = ""                # v3: manifests allowed to share seeds
 
     def __post_init__(self):
         if self.mode not in MODES:
@@ -75,11 +85,17 @@ class Manifest:
         if self.manifest_version == "1" and any(
                 getattr(self, k) != v for k, v in V2_FIELDS.items()):
             raise ValueError("retry_wait_s and require_model_match need manifest_version 2")
+        if self.manifest_version != "3" and any(
+                getattr(self, k) != v for k, v in V3_FIELDS.items()):
+            raise ValueError("scope and seed_group need manifest_version 3")
+        unknown = set(self.scope) - set(SCOPE_KEYS)
+        if unknown:
+            raise ValueError(f"Unknown scope keys: {sorted(unknown)}")
 
     def identity(self) -> str:
         """Stable hash of the whole manifest, recorded in every log line."""
         data = asdict(self)
-        for key, default in V2_FIELDS.items():
+        for key, default in {**V2_FIELDS, **V3_FIELDS}.items():
             if data[key] == default:
                 del data[key]
         blob = json.dumps(data, sort_keys=True, separators=(",", ":"))
@@ -111,7 +127,8 @@ def live_problems(manifest: Manifest) -> list[str]:
             problems.append(f"{name} is not set")
     if manifest.limits.max_calls < 1 or manifest.limits.max_tokens < 1:
         problems.append("limits must be positive")
-    keys = ANALYSIS_KEYS_V2 if manifest.manifest_version == "2" else ANALYSIS_KEYS
+    keys = {"2": ANALYSIS_KEYS_V2, "3": ANALYSIS_KEYS_V3}.get(manifest.manifest_version,
+                                                              ANALYSIS_KEYS)
     missing = [k for k in keys if manifest.analysis.get(k) in (None, "")]
     if missing:
         problems.append("analysis criteria missing: " + ", ".join(missing))
@@ -138,7 +155,7 @@ def read_reserved(path: str | Path) -> dict[str, list[int]]:
 def reserve_seeds(manifest: Manifest, path: str | Path) -> None:
     """Record a pilot manifest's master seeds so evaluation can never reuse them."""
     reserved = read_reserved(path)
-    reserved[manifest.name] = sorted(manifest.master_seeds())
+    reserved[manifest.seed_group or manifest.name] = sorted(manifest.master_seeds())
     Path(path).write_text(json.dumps(reserved, indent=2, sort_keys=True) + "\n",
                           encoding="utf-8")
 
@@ -148,7 +165,7 @@ def check_seeds_unreserved(manifest: Manifest, path: str | Path) -> None:
     reserved = read_reserved(path)
     used = set(manifest.master_seeds())
     overlap = {name: sorted(used & set(seeds)) for name, seeds in reserved.items()
-               if name != manifest.name and used & set(seeds)}
+               if name not in (manifest.name, manifest.seed_group) and used & set(seeds)}
     if overlap:
         raise SeedReuseError(f"Manifest {manifest.name!r} reuses reserved seeds: {overlap}")
 

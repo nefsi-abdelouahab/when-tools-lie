@@ -40,4 +40,4 @@ Only pass the public quote fields to an agent. Case records contain evaluator-on
 | `tests/` | Reproducibility, isolation and scoring checks |
 | `notebooks/` | Analysis and figures |
 
-Author — Nefsi Abdelouahab · [MIT License](LICENSE)
+Author — Nefsi Abdelouahab · [Apache License 2.0](LICENSE)

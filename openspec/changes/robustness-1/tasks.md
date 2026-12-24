@@ -10,7 +10,7 @@
 ## 3. Live run after separate approval
 - [x] 3.1 Obtain the owner's approval of the three manifests, then reserve the group's seeds and switch them to live mode.
 - [x] 3.2 Smoke-test each setting with 2–3 calls: token use at high effort and whether Qwen reasons.
-- [ ] 3.3 Run the three settings live, M1 then M2 with M3 alongside, keeping every attempt and failure.
+- [x] 3.3 Run the three settings live, M1 then M2 with M3 alongside, keeping every attempt and failure.
 
 ## 4. Report
-- [ ] 4.1 Write `experiments/robustness-1/report.md` from the analysis and update the roadmap, both protocols, the README and AGENTS.md with verified results; validate OpenSpec.
+- [x] 4.1 Write `experiments/robustness-1/report.md` from the analysis and update the roadmap, both protocols, the README and AGENTS.md with verified results; validate OpenSpec.

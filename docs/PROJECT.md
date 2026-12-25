@@ -1,4 +1,4 @@
-# When Tools Lie — Proposed study
+# When Tools Lie — Study protocol
 
 [العربية](PROJECT.ar.md) · [Roadmap](../ROADMAP.md)
 
@@ -77,7 +77,7 @@ Verifying is optimal for exactly half of the ratios, so a never-verify or always
 
 The agent's decisions are compared with three scripted policies: **never verify**, **always verify** and **optimal**. Outcomes are the verification rate by ratio, agreement with the optimal decision, and **total cost per task**: the extra price of a wrong choice plus fees. **Regret** is total cost minus the optimal policy's cost on the same task. Self-reflection is not included, because this study asks whether to acquire information, not whether to reason further over the same information.
 
-A later run makes the second source unreliable and lets both sources share errors. Its fault model is disclosed in the same way, and the optimal policy and fees are recomputed. Disagreement alone cannot identify the faulty source.
+**Not run; left as future work.** A repeat of this study would make the second source unreliable and let both sources share errors. Its fault model would be disclosed in the same way, and the optimal policy and fees recomputed. Disagreement alone could not identify the faulty source.
 
 ## Scoring and interpretation
 
@@ -88,7 +88,7 @@ A later run makes the second source unreliable and lets both sources share error
 
 **Limits of the conclusions.** Every Study 1 cue can be caught by a simple rule checker. The study therefore asks whether a general agent applies such checks without being given them, not whether it finds errors that rules would miss. The prompted arms overstate unprompted vigilance; the unprompted arm measures this only for harmful arithmetic faults. Study 2 tells the agent the fault model and the fee, so it measures whether the agent reasons correctly about the value of a check when the facts are given, not whether it estimates them itself.
 
-Freeze the model, prompts, budget and scoring before evaluation. The pilot checks the pipeline and is not used to estimate effects. Compute evaluation sample sizes from the pilot's variance and the smallest difference worth detecting, then use fresh seeds. Estimate paired differences by resampling whole task IDs, keeping repeated decisions together. Findings would apply to synthetic two-offer decisions with the cue types listed here. No actual reservations will be made.
+The model, prompts, budget and scoring were frozen before evaluation. The pilot checked the pipeline and is not used to estimate effects. Evaluation sample sizes were computed from the pilot's variance and the smallest difference worth detecting, on fresh seeds. Paired differences are estimated by resampling whole task IDs, keeping repeated decisions together. Findings apply to synthetic two-offer decisions with the cue types listed here. No actual reservation was made.
 
 **Pilot status (verified, 22 December 2026).** The pilot ran all 564 planned attempts once with `openai/gpt-oss-120b` on Groq; 533 were valid. Its [report](../experiments/pilot/report.md) gives coverage, response quality and provisional sample sizes against the criteria fixed before the run. Without a fault prompt the model caught none of nine harmful arithmetic faults, so the unprompted criterion was not met. Detection between the prompted arms needs about 114 non-stale fault cases. Study 2 mean regret is heavy-tailed and would need about 18,000 tasks to resolve 20 DZD, so the owner chose agreement with the optimal verification decision as its primary outcome for evaluation, with mean regret secondary.
 

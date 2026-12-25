@@ -11,4 +11,4 @@
 
 ## 3. Draft and publication
 - [x] 3.1 Write the LinkedIn draft outside the repository and show it to the owner.
-- [ ] 3.2 The owner reviews the draft and decides on publication.
+- [x] 3.2 The owner reviews the draft and decides on publication. Approved on 25 December 2026.

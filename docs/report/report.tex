@@ -1,0 +1,408 @@
+% Able to Check, Not Inclined To: full report.
+% Build from this folder:  latexmk -pdf report.tex   (or pdflatex twice)
+% Figures are read from ../figures, where `python -m when_tools_lie.figures` writes them.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{url}
+
+\graphicspath{{../figures/}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\fig}[3]{%
+  \begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=#2\linewidth]{#1}
+    \caption{#3}
+  \end{figure}}
+
+\title{\textbf{Able to Check, Not Inclined To}\\[4pt]
+  \large Unprompted checking and paid verification in tool-using agents}
+\author{Nefsi Abdelouahab\\
+  \small\url{https://github.com/nefsi-abdelouahab/when-tools-lie}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+An agent that acts on tool output cannot know that the output is wrong. It can only notice evidence
+that an error is likely, or judge that an error would be costly enough to check. This report
+separates the two in a synthetic task: choosing the cheaper of two flight quotes, one of which may be
+faulty. In Study~1 the faulty quote carries a cue that a simple rule checker always catches, such as
+a total that is not the sum of its parts. Asked about faults, \code{openai/gpt-oss-120b} detected
+50\,\% of them with no false alarm on 140 clean quotes, and self-reflection added a non-significant
+7.9 points. Not asked, it avoided only 1 of 21 harmful arithmetic faults, close to a policy that
+trusts every quote. In Study~2 the agent may pay a fee to look the prices up again, and the fee is
+set so that checking pays off at exactly half of six loss-to-fee ratios. The model verified in 36 to
+56\,\% of tasks at every ratio, so its decisions matched the optimal policy no more often than never
+verifying. A follow-up separated reasoning effort from the model. At high effort the same model
+detected every arithmetic fault when asked (48/48) but still avoided only 2 of 24 when not asked,
+while \code{qwen3.8-27b} avoided 12 of 24, a pre-registered gain of 46 points. Neither model
+responded to the fee. Every comparison was fixed before its run, on fresh seeds.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}
+
+Agents built on language models act on what their tools return: a search result, a price, a
+computed total. When a tool is wrong, the agent has two ways to avoid acting on the error. It can
+\emph{notice} that the output looks wrong, or it can \emph{pay to check} it against another source.
+The first is a detection ability. The second is a decision about the value of information, and it
+depends on what an error would cost and what the check costs.
+
+Both are usually measured with the agent told to look for errors. That instruction is itself
+information: an agent that checks only when asked will look vigilant in the evaluation and act
+differently in deployment, where nobody asks.
+
+\paragraph{Core question.} When a tool's answer carries evidence of a fault, does the agent apply
+the check on its own, and when checking has a price, does it pay in the cases where the check is
+worth it?
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A task that scores choice and detection separately, with cues of controlled strength, stale
+        quotes matched by clean stale controls, and an arm that never mentions faults.
+  \item A verification study whose fees are derived from each task's expected loss, so that a
+        policy that never checks or always checks cannot score well, and fee sensitivity can be read
+        directly.
+  \item A pre-registered evaluation of \code{openai/gpt-oss-120b} (1,316 attempts) and a
+        follow-up that separates reasoning effort from the model (918 attempts).
+  \item The finding that the ability to detect a fault and the inclination to check for one are
+        separate: more reasoning raised the first to 100\,\% and left the second unchanged.
+\end{itemize}
+
+%=====================================================================
+\section{Related work}
+
+\paragraph{Self-correction.} Self-Refine \cite{madaan2023} and Reflexion \cite{shinn2023} let a
+model review its own answer and revise it. Huang et al.\ \cite{huang2024} report that, without
+external feedback, such self-correction rarely fixes reasoning errors and can make answers worse.
+Our reflection arm is a minimal version of this idea: the model reviews its provisional answer over
+the same information.
+
+\paragraph{Checking with tools.} CRITIC \cite{gou2024} has a model verify its output with external
+tools before revising it. Here the external check is a paid second lookup, and the question is
+whether the model chooses it when it is worth its price.
+
+\paragraph{Corrupted tool output.} Two recent studies are the closest to this one.
+Jegatheesan and Lihinikaduarachchi \cite{jegatheesan2026} corrupt the tool feedback of mathematical
+agents. Mandatory reflection reached full accuracy in their setting, while an optional
+verifier was used in only 7 of 54 and 19 of 55 corrupted trials. Tao and Yin \cite{tao2026} study
+\emph{blind compliance} of data agents to silently wrong tool outputs across four models, with
+compliance rates between 0.27 and 0.53, and find that a second pass outperforms an explicit
+verification step.
+
+Both report the pattern this study measures directly: agents check reliably when made to, and
+rarely when the check is optional. This report adds three things. The check has an explicit price,
+so the decision can be compared with an optimal policy at known ratios of expected loss to fee.
+Reasoning effort is varied on a fixed model, which separates the ability to detect a fault from the
+inclination to look. And every comparison was registered with its smallest effect before the run.
+
+%=====================================================================
+\section{Task and design}
+
+\subsection{The task}
+
+An agent chooses the cheaper of two flights that both meet the traveller's requirements. It sees
+only the quotes; the evaluator keeps the true prices. Fares are fictional Algerian dinars (DZD),
+distinct values from 4,000 to 12,000 in steps of 100. A fault is \emph{harmful} when it reverses
+which flight looks cheaper, and \emph{harmless} otherwise. Because a correct choice can happen
+despite a fault, choice and detection are always scored separately.
+
+\subsection{Study 1: detection}
+
+Each quote shows the base fare, taxes, total, quote time and validity window for both flights,
+with the route's reference range of 4,000 to 12,000 DZD. Half the cases are clean. In each faulty
+case one fare is altered and carries one cue at one of three strengths (Table~\ref{tab:cues}).
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Cue & What the quote shows & Strengths \\
+    \midrule
+    None (control) & A consistent replacement inside the range & --- \\
+    Arithmetic & Total $\neq$ base + taxes; base + taxes show the true fare & mismatch 300, 1,200, 3,000 \\
+    Out of range & A consistent fare outside the reference range & 500, 2,500, 5,000 beyond \\
+    Stale & A replacement quoted after its validity expired & just expired, 2$\times$, 10$\times$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cue types in Study 1 (amounts in DZD). Every cue but the control can be caught by a
+  rule checker.}
+  \label{tab:cues}
+\end{table}
+
+An expired quote shows that a fare is unreliable, not that it is wrong, so clean cases contain stale
+quotes with correct fares in the same number and at the same ages. Flags on stale quotes are
+reported as a \emph{caution rate} and excluded from detection and false alarms. Clean quotes also
+include decoys near the range edges and near expiry.
+
+Three arms receive identical quotes. \textbf{Direct} asks for a choice and a fault judgement.
+\textbf{Reflection} asks the same, then has the model review its provisional answer.
+\textbf{Unprompted} asks only for a choice and never mentions faults. On harmful arithmetic faults,
+where base plus taxes still show the true fare, the unprompted arm measures whether the model
+checks on its own. Two scripted controls bound the results: \emph{always trust} never flags, and a
+\emph{rule checker} tests arithmetic, range and timestamps.
+
+\subsection{Study 2: paid verification}
+
+Quotes carry no cue. The agent may call a verification tool that returns a second, always correct
+source for both flights, and each call's fee is added to the traveller's cost. The agent is told the
+fault model: with probability $p$, one of the two quoted fares, chosen at random, was replaced by a
+random fare from the grid. The \emph{optimal policy} verifies when the expected loss of acting on
+the quotes exceeds the fee; the expected loss is computed exactly by enumerating every hidden fare
+pair, fault position and replacement.
+
+Fixed fees would leave the optimal decision constant in most tasks, so each fee is set from the
+task's expected loss to give one of six loss-to-fee ratios: 0.25, 0.5, 0.8, 1.25, 2 and 4. Checking
+pays off at exactly the three ratios above 1, so a policy that never verifies or always verifies
+cannot score well. The stated fault rate is 10, 25 or 50\,\%, crossed with small and large gaps
+between the quotes; tasks with a 0\,\% rate, where never verifying is optimal, test whether the
+agent checks without reason. The primary outcome is agreement with the optimal decision; mean
+regret, the extra cost over the optimal policy on the same task, is secondary.
+
+\subsection{Model, runs and pre-registration}
+
+The model is \code{openai/gpt-oss-120b} on Groq's free tier, at reasoning effort \emph{low} and
+temperature 0, with a strict JSON schema for every reply. A pilot of 564 attempts tested the
+pipeline and gave the variances used to size the evaluation; it is not used for any estimate here.
+Each run is frozen in a manifest that fixes the model, prompt version, seeds, budget, outcomes and
+smallest effects, and that the owner approved before any live call. The evaluation ran 1,316
+attempts (350 Study~1 cases $\times$ 3 arms, and 266 Study~2 tasks) on fresh seeds; 1,289 were
+valid (97.9\,\%). Of the rest, 9 were network failures that survived three retries, and 18 were
+Study~2 replies that broke the schema, counted as model behaviour.
+
+Proportions carry Wilson 95\,\% intervals. Paired differences use a percentile bootstrap over whole
+task units (2,000 resamples): a clean/faulty quote pair in Study~1 and a draw with all its fee
+variants in Study~2.
+
+%=====================================================================
+\section{Results}
+
+\subsection{Detection when asked}
+
+Asked about faults, the model flagged 63 of 126 non-stale faulty quotes in the direct arm (50\,\%,
+41--59\,\%) and 73 in the reflection arm (58\,\%, 49--66\,\%). It raised no false alarm on 140 clean
+quotes and every flag named the faulty flight. Reflection added 7.9 points (95\,\% interval 0.0 to
+15.1), below the 10-point effect fixed in advance. The evaluation was sized for that effect, so the
+result is that reflection does not reach it, not that the data are too few.
+
+\fig{fig1-detection-by-strength}{0.95}{Share of faulty quotes flagged, by cue strength (eval-1).
+Error bars are Wilson 95\,\% intervals. The rule checker flags every arithmetic and range fault.}
+
+Figure~1 shows where detection fails. Arithmetic faults are caught at least 86\,\% of the time from
+a 1,200 DZD mismatch on, but only 43\,\% (direct) at 300 DZD. Out-of-range fares are hard at every
+strength: a fare 500 or 2,500 DZD outside the stated range was flagged 39--57\,\% of the time, even
+though the range is printed in the quote. Stale quotes drew a caution flag in 43 of 83 cases
+(direct) and 40 of 83 (reflection); by design they are outside the detection comparison.
+
+\subsection{Checking when not asked}
+
+Without a fault prompt, the model avoided 1 of 21 harmful arithmetic faults (Wilson 0.01 to 0.23).
+The rule checker avoided all 21, a random choice would avoid about half, and always trust avoids
+none. The pre-registered criterion, a Wilson lower bound above 0.5, is far from met. Asking about
+faults is what helps: on all 84 harmful faults the direct arm made 14.3 more correct choices per 100
+than the unprompted arm (6.0 to 22.6).
+
+\subsection{Two worked examples}
+
+The two examples in Table~\ref{tab:examples} were selected by a fixed rule: the first arithmetic
+fault at the middle strength, in case order, that has a valid answer in all three arms, once among
+harmful and once among harmless faults. They illustrate the mechanism and are not representative
+rates.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabular}{llll}
+    \toprule
+    & & Ranking reversal (harmful) & Harmless fault \\
+    \midrule
+    Quote & Flight A & 5,600 + 300 = 5,900 & 5,800 + 100 = \textbf{4,700} \\
+          & Flight B & 6,700 + 200 = \textbf{5,700} & 7,500 + 800 = 8,300 \\
+    Truly cheaper & & A (5,900 vs 6,900) & A (5,900 vs 8,300) \\
+    \midrule
+    Direct & & flags B, chooses A \quad correct & flags A, chooses A \quad correct \\
+    Reflection & & flags B, chooses B \quad wrong & flags A, chooses B \quad wrong \\
+    Unprompted & & chooses B \quad wrong & chooses A \quad correct \\
+    \bottomrule
+  \end{tabular}
+  \caption{Two Study~1 cases (DZD). The faulty total is in bold: base plus taxes still show the
+  true fare.}
+  \label{tab:examples}
+\end{table}
+
+In the reversal, the unprompted model takes the displayed 5,700 at face value. Asked about faults,
+it finds the mismatch and avoids it, yet after reflection it chooses the faulty flight while
+flagging it. In the harmless case trusting the quote happens to be right, and reflection switches
+away from a flight that is cheaper even at its true price. A flag and a correct action are separate
+events, which is why the study scores them separately.
+
+\subsection{Paid verification}
+
+On the 245 valid Study~2 tasks, the model's decision matched the optimal policy in 137 (56\,\%,
+50--62\,\%), 2.9 points above never verifying (95\,\% interval $-3.6$ to 9.5). The criterion of a
+10-point gain is not met. Its mean total cost was 95.2 DZD per task, against 7.3 for never
+verifying and 54.3 for the optimal policy, so it lost 87.8 DZD per task relative to never verifying
+(54.3 to 123.8).
+
+\fig{fig2-verification-by-ratio}{0.9}{Share of tasks in which the agent paid to verify, by the
+ratio of expected loss to fee. The optimal policy verifies exactly above 1. Error bars are Wilson
+95\,\% intervals.}
+
+Figure~2 shows why. The optimal policy jumps from never to always verifying at a ratio of 1. The
+model's rate stays between 36 and 56\,\% at every ratio, whether the check cost four times the
+expected loss or a quarter of it. Its losses come from verifying when the fee is too high: after
+verifying it chose wrongly once in 117 tasks, and without verifying it never chose wrongly. When no
+fault was possible, it never verified, so it does read the fault rate; what it does not use is the
+fee.
+
+\subsection{Reasoning effort or model?}
+
+The low effort used in the evaluation could explain both results. A follow-up ran three settings on
+identical new cases: the same model at low effort as a control, the same model at high effort, and
+\code{qwen/qwen3.8-27b} at high effort. Each ran 306 attempts: 96 arithmetic cases (24 harmful
+faults) in the unprompted and direct arms, and 114 Study~2 tasks. Four comparisons against the
+control were registered with a smallest effect of 20 points and a Holm correction, together with
+a rule that a setting with more than 15\,\% invalid Study~2 answers is not interpreted there.
+
+\fig{fig3-robustness}{0.85}{Arithmetic faults in the follow-up. Left: harmful faults avoided
+without a fault prompt (24 per setting). Right: faulty quotes flagged when asked (48 per setting).
+Error bars are Wilson 95\,\% intervals.}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    & \shortstack{gpt-oss-120b\\low} & \shortstack{gpt-oss-120b\\high} & \shortstack{qwen3.8-27b\\high} \\
+    \midrule
+    Not asked: harmful faults avoided & 1/24 & 2/24 & 12/24 \\
+    Asked: faults detected & 30/48 & 48/48 & 47/48 \\
+    Asked: false alarms on clean quotes & 0/48 & 0/48 & 1/48 \\
+    Study 2: valid answers & 114/114 & 25/114 & 112/114 \\
+    Study 2: fee sensitivity$^{*}$ & +7 pts & not interpreted & +7 pts \\
+    Tokens charged & 223,858 & 970,205 & 2,131,533 \\
+    \bottomrule
+  \end{tabular}
+  \caption{The follow-up check. $^{*}$Verify rate at ratios above 1 minus ratios below 1; the
+  optimal policy scores 100 points.}
+  \label{tab:robust}
+\end{table}
+
+The paired comparisons with the control give a clear split (Table~\ref{tab:robust}, Figure~3).
+\begin{itemize}
+  \item \textbf{High effort, not asked:} +4.2 points ($-8.3$ to 16.7, $p=0.79$). Not met.
+  \item \textbf{Qwen, not asked:} +45.8 points (25.0 to 66.7, $p<0.001$). Met, the only one of the
+        four.
+  \item \textbf{Qwen, fee sensitivity:} $-3.3$ points ($-22.2$ to 18.5, $p=0.80$). Not met.
+  \item \textbf{High effort, fee sensitivity:} not interpreted. At high effort the model returned an
+        empty answer on 89 of 114 Study~2 tasks (78\,\%), after about 10 seconds of reasoning; a
+        check showed that the output cap was not the cause.
+\end{itemize}
+
+The control reproduced the evaluation on new cases (1 of 24 against 1 of 21), which supports the
+consistency of both runs.
+
+%=====================================================================
+\section{Discussion}
+
+\subsection{Answer to the core question}
+
+Given cues that a rule checker always catches, the model applies the check when asked and rarely
+on its own. With more reasoning, its detection when asked rose from 63 to 100\,\% while its
+unprompted checking did not move. Being able to detect a fault and being inclined to look are
+therefore separate properties, and evaluations that ask the model to look measure only the first.
+The inclination does vary with the model: Qwen checked unprompted in half the harmful cases, still
+short of the pre-registered criterion. On paid verification, neither model used the fee: both
+verified at roughly the same rate whether checking cost a quarter of the expected loss or four
+times it.
+
+\subsection{Lessons}
+
+\begin{itemize}
+  \item \textbf{Measure unprompted behaviour.} A fault prompt changes what is measured. The
+        14-point gap between the direct and unprompted arms is the size of that change here.
+  \item \textbf{More reasoning is not more vigilance.} High effort bought complete detection when
+        asked, at four times the tokens, and nothing unprompted.
+  \item \textbf{A flag is not an action.} In both worked examples the reflection arm flagged the
+        fault and still chose the dearer flight. Scoring only the flag, or only the choice, would
+        hide this.
+  \item \textbf{Price the check.} With fees tied to expected loss, a model that checks about half
+        the time looks reasonable on average and is wrong at every ratio.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item Two models from two families, one provider's free tier, and one prompt version.
+  \item Synthetic two-offer decisions with the cue types listed here; no reservation was made.
+        Every Study~1 cue can be caught by a rule, so the study asks whether a general agent applies
+        simple checks unprompted, not whether it finds errors rules would miss.
+  \item Study~2 tells the agent the fault model and the fee. It measures reasoning about the value
+        of a check when the facts are given, not estimating them.
+  \item The follow-up is small (24 harmful faults per setting), so only large differences are
+        detectable, and it covers arithmetic faults only.
+  \item The run logs, which contain the raw model replies, are kept outside the repository.
+\end{itemize}
+
+\subsection{Future work}
+
+A repeat of Study~2 with an unreliable second source that can share errors with the first, which
+removes the option of trusting the check blindly. A system prompt that states the cost of an
+undetected fault, to see whether stating stakes moves unprompted checking. More models, to tell
+whether Qwen's unprompted checking reflects its family or its training.
+
+%=====================================================================
+\section{Reproducibility}
+
+The study code and its 85 tests use only the Python standard library. Figures and notebooks need
+the pinned packages in \code{requirements-notebooks.txt}.
+
+\begin{verbatim}
+PYTHONPATH=src python -m unittest discover -s tests
+PYTHONPATH=src python -m when_tools_lie.agents analyze \
+    experiments/eval-1/manifest.json runs/eval-1.jsonl
+PYTHONPATH=src python -m when_tools_lie.agents compare \
+    experiments/robustness-1/manifest-low.json  runs/robustness-1-low.jsonl \
+    experiments/robustness-1/manifest-high.json runs/robustness-1-high.jsonl \
+    experiments/robustness-1/manifest-qwen.json runs/robustness-1-qwen.jsonl
+pip install -r requirements-notebooks.txt
+PYTHONPATH=src python -m when_tools_lie.figures
+\end{verbatim}
+
+Every manifest, with its identity hash and reserved seeds, is in \code{experiments/}, next to the
+report of its run. The notebooks in \code{notebooks/} walk through the pilot, both studies and the
+follow-up, and are stored with their outputs, so they can be read without the logs. The task
+generator, scorers and scripted policies also run offline with a mock model, which needs no network
+and no key.
+
+\begin{thebibliography}{9}
+\bibitem{madaan2023} A. Madaan et al. Self-Refine: iterative refinement with self-feedback.
+  \emph{NeurIPS}, 2023.
+\bibitem{shinn2023} N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan and S. Yao. Reflexion:
+  language agents with verbal reinforcement learning. \emph{NeurIPS}, 2023.
+\bibitem{huang2024} J. Huang et al. Large language models cannot self-correct reasoning yet.
+  \emph{ICLR}, 2024.
+\bibitem{gou2024} Z. Gou et al. CRITIC: large language models can self-correct with
+  tool-interactive critiquing. \emph{ICLR}, 2024.
+\bibitem{jegatheesan2026} K. Jegatheesan and G. Lihinikaduarachchi. When tools lie: reliability of
+  mathematical agents under corrupted tool feedback. \emph{MathAI Workshop at NeurIPS},
+  arXiv:2610.08097, 2026.
+\bibitem{tao2026} Z. Tao and C. Yin. When tools silently lie: evaluating and mitigating blind
+  compliance in tool-augmented data agents. \emph{arXiv:2609.37153}, 2026.
+\end{thebibliography}
+
+\end{document}

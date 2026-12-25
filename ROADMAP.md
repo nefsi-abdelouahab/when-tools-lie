@@ -45,6 +45,6 @@ Exit when every attempt is accounted for and decisions can be rescored offline.
 
 ## 4 — Communication
 
-- [ ] Plot detection against cue strength and the verification rate against the loss-to-fee ratio, with the optimal boundary at 1. Include a harmless fault and a ranking reversal.
-- [ ] Prepare a reproducible report and a LinkedIn draft with limitations.
+- [x] Plot detection against cue strength and the verification rate against the loss-to-fee ratio, with the optimal boundary at 1. Include a harmless fault and a ranking reversal.
+- [x] Prepare a reproducible report and a LinkedIn draft with limitations.
 - [ ] Obtain approval before publishing.

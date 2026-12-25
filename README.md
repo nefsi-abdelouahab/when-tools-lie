@@ -4,7 +4,7 @@
 
 Nefsi Abdelouahab · December 2026 · [Report (PDF)](docs/report/report.pdf) · [LaTeX source](docs/report/report.tex) · [Apache License 2.0](LICENSE)
 
-![Summary animation](docs/figures/summary.gif)
+![Summary animation of the main results](docs/figures/summary.gif)
 
 An agent that acts on tool output cannot know that the output is wrong. It can only notice evidence that an error is likely, or judge that an error would be costly enough to check. This project separates the two in a synthetic task: an agent chooses the cheaper of two flight quotes, and one quote may be faulty.
 

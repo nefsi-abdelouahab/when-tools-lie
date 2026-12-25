@@ -245,109 +245,186 @@ def _ease(t: float) -> float:
     return 1 - (1 - t) ** 3
 
 
-def build_gif(bars: dict, verification: dict, qwen: dict, path: Path, fps: int = 10):
-    """A short looping summary for a social post, drawn from the same data as the figures:
-    a title card, the asked-versus-not-asked contrast, the flat verification curve, an end card."""
+def build_gif(bars: dict, verification: dict, qwen: dict, path: Path, fps: int = 12):
+    """A short looping landscape summary for a social post, drawn from the same data as the
+    figures: a title card, the asked-versus-not-asked contrast, the flat verification curve,
+    an end card."""
     plt = _pyplot()
+    import numpy as np
     from matplotlib.animation import FuncAnimation, PillowWriter
+    from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle
 
+    paper, dark, soft = "#ffffff", "#14161a", "#f4f5f7"
     settings = [("low", "gpt-oss-120b, low effort", BLUE), ("high", "gpt-oss-120b, high effort", ORANGE),
                 ("qwen", "qwen3.8-27b, high effort", AQUA)]
     groups = [("prompted_detected", "Asked to look for faults:\nfaulty quotes flagged"),
               ("unprompted_avoided", "Not asked:\nharmful faults avoided")]
     ratios = sorted(verification)
-    scenes = [("title", 2.5), ("bars", 6.0), ("curve", 7.0), ("end", 3.0)]
+    scenes = [("title", 3.0), ("bars", 6.0), ("curve", 7.0), ("end", 3.5)]
     starts, total = [], 0
     for _, seconds in scenes:
         starts.append(total)
         total += int(seconds * fps)
+    url = "github.com/nefsi-abdelouahab/when-tools-lie"
 
-    fig = plt.figure(figsize=(8, 4.5), dpi=120)
+    def fade(t, start, length=0.45):
+        return _ease((t - start) / length)
 
-    def heading(title, subtitle=""):
-        fig.text(0.04, 0.92, title, fontsize=15, color=INK, weight="bold", va="top")
-        if subtitle:
-            fig.text(0.04, 0.84, subtitle, fontsize=10, color=MUTED, va="top")
+    style = {"font.family": ["Segoe UI", "Roboto", "DejaVu Sans"], "axes.edgecolor": "#c9ccd1",
+             "xtick.color": MUTED, "ytick.color": MUTED, "xtick.major.size": 0, "ytick.major.size": 0,
+             "axes.grid": True, "axes.grid.axis": "y", "grid.color": "#eceef1", "grid.linewidth": 1}
+    with plt.rc_context(style):
+        fig = plt.figure(figsize=(10, 5.25), dpi=120)  # 1200 x 630, LinkedIn landscape
 
-    def card(lines, footer):
-        for i, (text, size, color, weight) in enumerate(lines):
-            fig.text(0.5, 0.66 - i * 0.13, text, fontsize=size, color=color, weight=weight,
-                     ha="center", va="center")
-        fig.text(0.5, 0.12, footer, fontsize=10, color=MUTED, ha="center")
+        def heading(title, subtitle, t):
+            a = fade(t, 0)
+            fig.patches.append(Rectangle((0.055, 0.845), 0.006, 0.09, transform=fig.transFigure,
+                                         color=BLUE, alpha=a, figure=fig))
+            fig.text(0.075, 0.93, title, fontsize=22, weight="bold", color=INK, va="top", alpha=a)
+            fig.text(0.075, 0.855, subtitle, fontsize=12.5, color=MUTED, va="top", alpha=fade(t, 0.15))
 
-    def draw(frame):
-        fig.clf()
-        scene = max(i for i, s in enumerate(starts) if frame >= s)
-        local = (frame - starts[scene]) / fps
-        name = scenes[scene][0]
-        if name == "title":
-            card([("Able to Check, Not Inclined To", 20, INK, "bold"),
-                  ("Do AI agents check a tool's answer before acting on it?", 12, MUTED, "normal"),
-                  ("A pre-registered experiment on synthetic flight quotes", 11, MUTED, "normal")],
-                 "Nefsi Abdelouahab · github.com/nefsi-abdelouahab/when-tools-lie")
-        elif name == "bars":
-            heading("Able to check...", "Arithmetic faults a simple rule always catches. Same cases for every setting.")
-            ax = fig.add_axes((0.09, 0.2, 0.86, 0.56))
-            grow = _ease(local / 1.8)
-            width = 0.26
-            for i, (tag, label, color) in enumerate(settings):
-                for g, (measure, _) in enumerate(groups):
-                    p = bars[tag][measure]
-                    x = g + (i - 1) * (width + 0.02)
-                    ax.bar(x, p["rate"] * grow, width, color=color, edgecolor="white",
-                           label=label if g == 0 else None, zorder=2)
-                    if grow > 0.98:
-                        ax.annotate(f"{p['k']}/{p['n']}", (x, p["rate"] + 0.02), ha="center",
-                                    fontsize=9, color=INK)
-            ax.set_xticks([0, 1], [g[1] for g in groups])
-            ax.set_ylim(0, 1.12)
-            ax.set_yticks([0, 0.5, 1])
-            ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-            ax.legend(loc="upper right", fontsize=8.5)
-            if local > 2.5:
-                fig.text(0.04, 0.06, "...not inclined to. High effort lifted detection when asked to 100 %; "
-                         "unprompted, it stayed at 2 of 24.", fontsize=10, color=INK)
-        elif name == "curve":
-            heading("Paying to check", "A second lookup costs a fee. Checking pays off only when the "
-                    "expected loss exceeds it.")
-            ax = fig.add_axes((0.11, 0.22, 0.85, 0.56))
-            lo, hi = ratios[0] * 0.8, ratios[-1] * 1.25
-            ax.step([lo, 1, 1, hi], [0, 0, 1, 1], where="post", color=REFERENCE, linestyle="--",
-                    linewidth=1.8, label="Optimal: never below 1, always above")
-            shown = min(len(ratios), int(local / 0.45))
-            for data, color, marker, label in (
-                    (verification, BLUE, "o", "gpt-oss-120b, low effort"),
-                    (qwen, AQUA, "^", "qwen3.8-27b, high effort")):
-                xs = ratios[:shown]
-                if xs:
-                    ax.plot(xs, [data[r]["model"]["rate"] for r in xs], color=color,
-                            marker=marker, markersize=7, linewidth=2.2, label=label,
-                            markeredgecolor="white", zorder=3)
-            ax.set_xscale("log")
-            ax.set_xticks(ratios, [f"{r:g}" for r in ratios])
-            ax.minorticks_off()
-            ax.set_xlim(lo, hi)
-            ax.set_ylim(-0.04, 1.04)
-            ax.set_yticks([0, 0.5, 1])
-            ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-            ax.set_xlabel("Expected loss ÷ fee")
-            ax.set_ylabel("Tasks verified")
-            ax.legend(loc="upper left", fontsize=8.5)
-            if local > 0.45 * len(ratios) + 0.5:
-                fig.text(0.04, 0.04, "Both models verified at about the same rate whatever the fee.",
-                         fontsize=10, color=INK)
-        else:
-            card([("Detecting an error and choosing to look for one\nare different abilities.",
-                   15, INK, "bold"),
-                  ("", 11, MUTED, "normal"),
-                  ("Report, code and notebooks:", 11, MUTED, "normal"),
-                  ("github.com/nefsi-abdelouahab/when-tools-lie", 12, BLUE, "bold")],
-                 "Synthetic tasks · two open-weight models · Groq free tier")
+        def legend(items, x, y, t, start):
+            for i, (label, color, kind) in enumerate(items):
+                a = fade(t, start + 0.1 * i)
+                yy = y - i * 0.085
+                if kind == "box":
+                    fig.patches.append(FancyBboxPatch((x, yy - 0.018), 0.022, 0.036,
+                                                      boxstyle="round,pad=0,rounding_size=0.006",
+                                                      transform=fig.transFigure, color=color,
+                                                      alpha=a, figure=fig))
+                else:
+                    fig.lines.append(plt.Line2D([x, x + 0.03], [yy, yy], transform=fig.transFigure,
+                                                color=color, linewidth=2.6, alpha=a, figure=fig,
+                                                linestyle="--" if kind == "dash" else "-"))
+                fig.text(x + 0.04, yy, label, fontsize=11.5, color=INK, va="center", alpha=a,
+                         linespacing=1.25)
 
-    animation = FuncAnimation(fig, draw, frames=total)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    animation.save(path, writer=PillowWriter(fps=fps))
-    plt.close(fig)
+        def closing(text, t, start):
+            a = fade(t, start)
+            if a:
+                fig.patches.append(FancyBboxPatch((0.055, 0.035), 0.89, 0.085,
+                                                  boxstyle="round,pad=0,rounding_size=0.012",
+                                                  transform=fig.transFigure, color=soft, alpha=a,
+                                                  figure=fig))
+                fig.text(0.075, 0.0775, text, fontsize=12.5, color=INK, va="center", alpha=a)
+
+        def rounded_bar(ax, x, h, width, color):
+            """One shape with rounded top corners, square at the baseline (no seam)."""
+            if h <= 0:
+                return
+            box = ax.get_window_extent()
+            x0, x1 = ax.get_xlim()
+            y0, y1 = ax.get_ylim()
+            aspect = ((y1 - y0) / box.height) / ((x1 - x0) / box.width)
+            rx = width * 0.16
+            ry = min(rx * aspect, h)
+            left, right = x - width / 2, x + width / 2
+            theta = np.linspace(np.pi, np.pi / 2, 12)
+            top_left = [(left + rx + rx * np.cos(a), h - ry + ry * np.sin(a)) for a in theta]
+            theta = np.linspace(np.pi / 2, 0, 12)
+            top_right = [(right - rx + rx * np.cos(a), h - ry + ry * np.sin(a)) for a in theta]
+            ax.add_patch(Polygon([(left, 0)] + top_left + top_right + [(right, 0)], closed=True,
+                                 color=color, linewidth=0, zorder=2))
+
+        def draw(frame):
+            fig.clf()
+            fig.patches.clear()
+            fig.lines.clear()
+            scene = max(i for i, s in enumerate(starts) if frame >= s)
+            t = (frame - starts[scene]) / fps
+            name = scenes[scene][0]
+            fig.patch.set_facecolor(dark if name == "end" else paper)
+
+            if name == "title":  # shown whole from the first frame, which may be the thumbnail
+                fig.text(0.5, 0.64, "Able to Check, Not Inclined To", fontsize=32, weight="bold",
+                         color=INK, ha="center", va="center")
+                w = 0.09
+                fig.patches.append(Rectangle((0.5 - w / 2, 0.535), w, 0.008,
+                                             transform=fig.transFigure, color=BLUE, figure=fig))
+                fig.text(0.5, 0.44, "Do AI agents check a tool's answer before acting on it?",
+                         fontsize=16, color=INK, ha="center", va="center")
+                fig.text(0.5, 0.36, "A pre-registered experiment on synthetic flight quotes",
+                         fontsize=13, color=MUTED, ha="center", va="center")
+                fig.text(0.5, 0.09, "Nefsi Abdelouahab  ·  " + url, fontsize=11, color=MUTED,
+                         ha="center")
+
+            elif name == "bars":
+                heading("Able to check...",
+                        "Arithmetic faults a simple rule always catches. Same cases for every setting.", t)
+                ax = fig.add_axes((0.075, 0.22, 0.6, 0.55))
+                ax.set_xlim(-0.55, 1.55)
+                ax.set_ylim(0, 1.13)
+                ax.spines[["top", "right", "left"]].set_visible(False)
+                ax.set_yticks([0, 0.5, 1], ["0%", "50%", "100%"])
+                ax.set_xticks([0, 1], [g[1] for g in groups])
+                ax.tick_params(axis="x", labelsize=11.5, labelcolor=INK, pad=8)
+                ax.tick_params(axis="y", labelsize=10.5)
+                fig.canvas.draw_idle()
+                width = 0.28
+                for i, (tag, _, color) in enumerate(settings):
+                    for g, (measure, _) in enumerate(groups):
+                        p = bars[tag][measure]
+                        grow = _ease((t - 0.3 - 0.12 * i - 0.35 * g) / 1.1)
+                        x = g + (i - 1) * (width + 0.03)
+                        rounded_bar(ax, x, p["rate"] * grow, width, color)
+                        a = fade(t, 1.6 + 0.35 * g)
+                        if a:
+                            ax.text(x, p["rate"] + 0.03, f"{p['k']}/{p['n']}", ha="center",
+                                    fontsize=11, weight="bold", color=INK, alpha=a)
+                legend([(label, color, "box") for _, label, color in settings], 0.735, 0.66, t, 0.3)
+                closing("...not inclined to. High effort lifted detection when asked to 100 %; "
+                        "unprompted, it stayed at 2 of 24.", t, 2.5)
+
+            elif name == "curve":
+                heading("Paying to check", "A second lookup costs a fee. Checking pays off only when "
+                        "the expected loss exceeds it.", t)
+                ax = fig.add_axes((0.09, 0.25, 0.6, 0.52))
+                lo, hi = ratios[0] * 0.8, ratios[-1] * 1.25
+                ax.axvspan(1, hi, color=soft, zorder=0, linewidth=0)
+                ax.step([lo, 1, 1, hi], [0, 0, 1, 1], where="post", color=REFERENCE,
+                        linestyle="--", linewidth=2, zorder=2)
+                logs = np.log(ratios)
+                for k, (data, color, marker) in enumerate(((verification, BLUE, "o"), (qwen, AQUA, "^"))):
+                    ys = np.array([data[r]["model"]["rate"] for r in ratios])
+                    reach = logs[0] + (logs[-1] - logs[0]) * _ease((t - 0.4 - 0.25 * k) / 2.2)
+                    dense = np.linspace(logs[0], max(reach, logs[0]), 80)
+                    if reach > logs[0]:
+                        ax.plot(np.exp(dense), np.interp(dense, logs, ys), color=color,
+                                linewidth=2.8, solid_capstyle="round", zorder=3)
+                    seen = logs <= reach + 1e-9
+                    ax.plot(np.array(ratios)[seen], ys[seen], linestyle="none", marker=marker,
+                            markersize=8.5, color=color, markeredgecolor="white",
+                            markeredgewidth=1.5, zorder=4)
+                ax.set_xscale("log")
+                ax.set_xticks(ratios, [f"{r:g}" for r in ratios])
+                ax.minorticks_off()
+                ax.set_xlim(lo, hi)
+                ax.set_ylim(-0.04, 1.06)
+                ax.spines[["top", "right", "left"]].set_visible(False)
+                ax.set_yticks([0, 0.5, 1], ["0%", "50%", "100%"])
+                ax.tick_params(labelsize=10.5)
+                ax.set_xlabel("Expected loss ÷ fee", fontsize=11, color=MUTED, labelpad=6)
+                ax.set_ylabel("Tasks verified", fontsize=11, color=MUTED, labelpad=6)
+                legend([("Optimal: never below 1,\nalways above", REFERENCE, "dash"),
+                        ("gpt-oss-120b, low effort", BLUE, "line"),
+                        ("qwen3.8-27b, high effort", AQUA, "line")], 0.735, 0.66, t, 0.2)
+                closing("Both models verified at about the same rate whatever the fee.", t, 3.2)
+
+            else:
+                fig.text(0.5, 0.64, "Detecting an error and choosing to look for one\n"
+                         "are different abilities.", fontsize=24, weight="bold", color="#ffffff",
+                         ha="center", va="center", linespacing=1.35, alpha=fade(t, 0))
+                fig.text(0.5, 0.42, "Report, code and notebooks:", fontsize=13, color="#a9afb8",
+                         ha="center", alpha=fade(t, 0.3))
+                fig.text(0.5, 0.33, url, fontsize=17, weight="bold", color="#8ec2ff", ha="center",
+                         alpha=fade(t, 0.45))
+                fig.text(0.5, 0.1, "Synthetic tasks  ·  two open-weight models  ·  Groq free tier",
+                         fontsize=11, color="#a9afb8", ha="center", alpha=fade(t, 0.6))
+
+        animation = FuncAnimation(fig, draw, frames=total)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        animation.save(path, writer=PillowWriter(fps=fps))
+        plt.close(fig)
 
 
 def _save(fig, path_stem: Path):
